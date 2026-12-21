@@ -1,0 +1,13 @@
+[package]
+name = "gizbox-render"
+description = "Dual Desktop PBR and Mali-G31 Handheld 640x480@30FPS 3D renderer built on gizlet/game-kit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+game-kit-gfx = { workspace = true }
+game-kit-host = { workspace = true }
+gizbox-core = { workspace = true }
+image = { workspace = true }

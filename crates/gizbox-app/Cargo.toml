@@ -1,0 +1,22 @@
+[package]
+name = "gizbox-app"
+description = "Cross-platform Gizbox 2.5D runtime executable (runs .gbx packages, packs projects, benchmarks)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "gizbox"
+path = "src/main.rs"
+
+[dependencies]
+game-kit-gfx = { workspace = true }
+game-kit-host = { workspace = true }
+gizbox = { workspace = true }
+gizbox-pack = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+game-kit-host = { workspace = true, features = ["evdev"] }

@@ -1,0 +1,32 @@
+{
+  "name": "Hunter Cabin",
+  "name_zh": "避风茅屋",
+  "terrain_preset": "interior",
+  "width": 12.0,
+  "depth": 10.0,
+  "water_level": -4.0,
+  "chunk_size": 16.0,
+  "player_spawn": [0.0, 2.0],
+  "initial_hour": 14.0,
+  "triggers": [],
+  "portals": [
+    {
+      "id": "hut_exit",
+      "x": 0.0,
+      "z": 3.2,
+      "radius": 1.5,
+      "target_scene": "scenes/cove.json",
+      "target_spawn": [9.4, -2.0],
+      "label": "走出茅屋回到避风湾"
+    }
+  ],
+  "props": [
+    { "prefab": "cabin_walls", "x": 0.0, "z": 0.0, "yaw": 0.0, "scale": 1.0, "collider_radius": 0.0 },
+    { "prefab": "cabin_rug", "x": 0.0, "z": 0.2, "yaw": 0.0, "scale": 1.0, "collider_radius": 0.0 },
+    { "prefab": "cabin_table", "x": -1.9, "z": -1.5, "yaw": 0.0, "scale": 1.0, "collider_radius": 0.95, "interact_tag": "workbench", "interact_label": "木屋工作台" },
+    { "prefab": "campfire", "x": 0.2, "z": -2.4, "yaw": 0.0, "scale": 0.78, "collider_radius": 0.85, "interact_tag": "hearth", "interact_label": "壁炉休息" },
+    { "prefab": "chest", "x": 2.4, "z": -1.8, "yaw": -0.45, "scale": 1.0, "collider_radius": 0.55, "interact_tag": "cabin_chest", "interact_label": "打开屋内藏宝箱" },
+    { "prefab": "barrel", "x": 2.8, "z": 0.6, "yaw": 0.4, "scale": 0.92, "collider_radius": 0.42 },
+    { "prefab": "crate", "x": -2.7, "z": 1.0, "yaw": 0.3, "scale": 0.95, "collider_radius": 0.46 }
+  ]
+}

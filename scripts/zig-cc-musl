@@ -1,0 +1,14 @@
+#!/bin/sh
+# Static ARM64 musl linker wrapper via zig cc for cross-building bin/launch from macOS.
+args=""
+for a in "$@"; do
+    case "$a" in
+        -Wl,--fix-cortex-a53-843419 | -Wl,-O1 | --target=*) ;;
+        *) args="$args
+$a" ;;
+    esac
+done
+IFS='
+'
+# shellcheck disable=SC2086
+exec zig cc -target aarch64-linux-musl $args

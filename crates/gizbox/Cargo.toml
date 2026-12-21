@@ -1,0 +1,21 @@
+[package]
+name = "gizbox"
+description = "Pure-Rust 2.5D true-3D game engine facade built on gizlet/game-kit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+game-kit-gfx = { workspace = true }
+game-kit-host = { workspace = true }
+game-kit-pack = { workspace = true }
+gizbox-anim = { workspace = true }
+gizbox-audio = { workspace = true }
+gizbox-core = { workspace = true }
+gizbox-render = { workspace = true }
+gizbox-script = { workspace = true }
+gizbox-ui = { workspace = true }
+gizbox-world = { workspace = true }
+gltf = { workspace = true }
+image = { workspace = true }

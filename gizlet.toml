@@ -1,0 +1,23 @@
+id = "io.gizlet.runtime-gizbox"
+name = "Gizbox 2.5D Runtime"
+version = "0.2.0"
+kind = "runtime"
+description = "Shared Gizbox 2.5D true-3D game engine runtime for Gizlet OS (OpenGL ES 3.0, Mali-G31 optimized 640x480 30 FPS). Runs standalone .gbx game packages (data-driven chunked worlds, glTF skeletal animation, HD-2D sprites, gamepad UI, Lua 5.4 scripting, 3D audio), powered by gizlet/game-kit and linking Runtime 1 SDL2, Mesa EGL/GLES, ALSA, and glibc."
+color = "#2D8C78"
+license = "MIT"
+runtime = 1
+
+[names]
+zh-CN = "Gizbox 2.5D 游戏引擎运行时"
+
+[descriptions]
+zh-CN = "适用于 Gizlet OS 的共享 Gizbox 2.5D 真 3D 游戏引擎运行时（OpenGL ES 3.0，针对 Mali-G31 原生 640×480 锁 30 FPS 优化）。直接运行独立的 .gbx 游戏包（分块大世界与 A* 寻路、glTF 骨骼动画、HD-2D 精灵、手柄优先 UI、Lua 5.4 脚本与后台 3D 音频），基于 gizlet/game-kit 构建并复用 Runtime 1 的 SDL2、Mesa EGL/GLES、ALSA 与 glibc。"
+
+[links]
+website = "https://github.com/gizlet/runtime-gizbox"
+
+[[packages]]
+target = "aarch64-unknown-linux-gnu"
+tier = "lite"
+entry = "bin/launch"
+rootfs = "runtime.sqfs"

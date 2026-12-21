@@ -1,0 +1,11 @@
+[package]
+name = "gizbox-launch"
+description = "Zero-dependency static Gizlet OS Schema 3 launcher for io.gizlet.runtime-gizbox"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "gizbox-launch"
+path = "src/main.rs"

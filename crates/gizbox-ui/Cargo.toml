@@ -1,0 +1,13 @@
+[package]
+name = "gizbox-ui"
+description = "Gamepad-first + mouse declarative UI widgets (RPG dialog, inventory/build grid, arithmetic coin counter, minimap, world popups)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+gizbox-core = { workspace = true }
+gizbox-render = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

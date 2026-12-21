@@ -1,0 +1,12 @@
+[package]
+name = "gizbox-world"
+description = "Data-driven chunked 2.5D worlds, frustum culling, live prop editing, NavGrid A* pathfinding, and triggers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+gizbox-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

@@ -1,0 +1,47 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/gizbox-core",
+    "crates/gizbox-render",
+    "crates/gizbox-world",
+    "crates/gizbox-anim",
+    "crates/gizbox-ui",
+    "crates/gizbox-audio",
+    "crates/gizbox-script",
+    "crates/gizbox-pack",
+    "crates/gizbox",
+    "crates/gizbox-app",
+    "crates/gizbox-launch",
+]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/gizlet/runtime-gizbox"
+
+[workspace.dependencies]
+game-kit-gfx = { git = "https://github.com/gizlet/game-kit", tag = "v0.3.1", default-features = false, features = ["gl", "sdl", "font"] }
+game-kit-host = { git = "https://github.com/gizlet/game-kit", tag = "v0.3.1", default-features = false, features = ["sdl", "gl", "input", "font", "audio"] }
+game-kit-pack = { git = "https://github.com/gizlet/game-kit", tag = "v0.3.1", default-features = false, features = ["gzla"] }
+gltf = { version = "1.4", default-features = false, features = ["import", "utils", "names", "KHR_texture_transform"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
+mlua = { version = "0.10", default-features = false, features = ["lua54", "vendored", "serialize"] }
+
+gizbox-core = { path = "crates/gizbox-core" }
+gizbox-render = { path = "crates/gizbox-render" }
+gizbox-world = { path = "crates/gizbox-world" }
+gizbox-anim = { path = "crates/gizbox-anim" }
+gizbox-ui = { path = "crates/gizbox-ui" }
+gizbox-audio = { path = "crates/gizbox-audio" }
+gizbox-script = { path = "crates/gizbox-script" }
+gizbox-pack = { path = "crates/gizbox-pack" }
+gizbox = { path = "crates/gizbox" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

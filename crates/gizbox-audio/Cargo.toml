@@ -1,0 +1,10 @@
+[package]
+name = "gizbox-audio"
+description = "Background-thread audio mixer, procedural island soundscape BGM, and 3D spatial SFX on gizlet/game-kit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+game-kit-host = { workspace = true }
