@@ -1,4 +1,4 @@
-# Gizbox Creator Guide (`runtime-gizbox` v0.3)
+# Gizbox Creator Guide (`runtime-gizbox` v0.4)
 
 Build true-3D 2.5D games for Desktop (macOS / Linux) and **Gizlet OS ARM64 handhelds (R36S V30 `640×480 @ 30 FPS`)** using **pure JSON + Lua 5.4** — zero Rust/C++ compilation needed!
 
@@ -9,10 +9,10 @@ Your entire game ships as a single portable **`.gbx`** package run by the shared
 ## 1. Quick Start (60 Seconds to First Playable 3D Game)
 
 ```bash
-# Inspect all 13 built-in 3D characters & 9 swappable hand weapons
+# Inspect all 16 built-in 3D cast entries & 9 swappable hand weapons
 gizbox cast
 
-# Scaffold a new project (templates: coop | arpg | shooter)
+# Scaffold a new project (templates: coop | arpg | shooter | tactics | sushi)
 gizbox init ./my-dungeon --template arpg
 
 # Run live from folder on desktop (edit scripts/main.lua & rerun instantly!)
@@ -61,8 +61,8 @@ my-game/
 
 - `mode`: `"scripted"` (recommended for all new games: 100% Lua-driven actors, combat, co-op, camera & HUD) or `"adventure"` (legacy Little Hunter template).
 - `input_mode`: `"single"` | `"twin_stick"` | `"coop"` (auto-detects 2 physical gamepads, or seamlessly splits 1 handheld into Left-Stick P1 + Right-Stick P2!).
-- `lighting`: `"tropical"` | `"dungeon"` | `"neon"` | `"temple"`.
-- `bgm`: `"island"` | `"dungeon"` | `"neon"` | `"coop"`.
+- `lighting`: `"tropical"` | `"dungeon"` | `"neon"` | `"temple"` | `"tactics"` | `"sushi"` | `"sushi_dark"`.
+- `bgm`: `"island"` | `"dungeon"` | `"neon"` | `"coop"` | `"tactics"` | `"sushi"`.
 
 ---
 
@@ -84,7 +84,10 @@ Just like Nintendo's shared cast, every `.gbx` game can immediately spawn any of
 | `slime` | 晶核史莱姆 | Bouncy Tinted Slime Enemy | `none` |
 | `drone` | 安保机兵 | Hovering Ranged Security Drone | `none` |
 | `boss_golem` | 黑曜石巨像 | Large Boss Guardian | `greatsword` |
+| `chef` | 寿司主厨 | Sushi Chef / Kitchen NPC (white toque!) | `none` |
+| `rogue` | 夜宵游侠 · 旅人 | Hooded Agile / Eater Hero | `none` |
 | `hen` | 农场小鸡 | Roaming Farm Hen | `none` |
+| `plate` | 回转寿司盘 | Sculpted Glazed Ceramic Sushi Plate (tintable) | `none` |
 
 **Swappable hand weapons (`gbx.actor.set_weapon(id, name)`):**
 `none`, `axe`, `staff`, `sword`, `greatsword`, `blaster`, `shotgun`, `laser`, `wrench`.
@@ -94,12 +97,13 @@ Just like Nintendo's shared cast, every `.gbx` game can immediately spawn any of
 ## 4. Built-in Terrain Presets & Architectural Prefabs
 
 - **Terrain presets (`terrain_preset` in `scenes/*.json`)**:
-  `island_cove`, `interior`, `flat_meadow`, `dungeon_crypt`, `neon_arena`, `coop_temple`.
+  `island_cove`, `interior`, `flat_meadow`, `dungeon_crypt`, `neon_arena`, `coop_temple`, `tactics_grid`, `sushi_room`.
 - **Built-in props (`prefab` in `scenes/*.json` or `gbx.world.place_prop`)**:
   - Island/Camp: `palm`, `broadleaf`, `hut`, `tent`, `campfire`, `fence`, `jetty`, `barrel`, `crate`, `chest`, `log_pile`, `stump`, `boulder`, `notice_board`
   - Dungeon ARPG: `stone_wall`, `stone_pillar`, `torch_sconce`, `portal_gate`
   - Sci-Fi Shooter: `neon_wall`, `neon_crate`, `energy_barrier`
   - Co-op Temple: `pressure_plate`, `bridge_tile` (walkable deck over water!), `energy_crystal`, `temple_wall`
+  - Tactics & Izakaya Sushi: `tactics_cover`, `conveyor_seg`, `sushi_stool`, `paper_lantern`, `tatami_mat`
 
 ---
 
@@ -115,7 +119,7 @@ Just like Nintendo's shared cast, every `.gbx` game can immediately spawn any of
 
 ### Input (`gbx.input`)
 - `local p1 = gbx.input.player(1)` / `local p2 = gbx.input.player(2)`
-  - Fields: `move_x`, `move_y`, `aim_x`, `aim_y`, `a`, `b`, `x`, `y`, `l1`, `r1`, `l2`, `r2`, plus rising-edge `*_pressed` booleans.
+  - Fields: `move_x`, `move_y`, `aim_x`, `aim_y`, `a`, `b`, `x`, `y`, `l1`, `r1`, `l2`, `r2`, plus rising-edge `*_pressed` (`a_pressed`..`r2_pressed`, `up_pressed`, `down_pressed`, `left_pressed`, `right_pressed`).
 - `gbx.input.pad_count()` — number of connected physical gamepads (`>= 2` enables true 2-controller co-op automatically!).
 - `gbx.input.is_coop_shared()` — true when single handheld is in Left-Stick P1 + Right-Stick P2 mode.
 
@@ -125,7 +129,8 @@ Just like Nintendo's shared cast, every `.gbx` game can immediately spawn any of
 - `gbx.actor.get(id)` / `gbx.actor.list(team_or_nil)`
 - `gbx.actor.move(id, vx, vz, dt, face_move)` — moves with automatic wall collision sliding & bridge walking!
 - `gbx.actor.move_toward(id, tx, tz, speed, dt)`
-- `gbx.actor.set_pos(id, x, z, yaw)` / `set_weapon(id, w)` / `set_model(id, m)` / `set_hp(id, hp, max_hp)` / `set_color(id, r, g, b)` / `set_label(id, text)` / `set_anim(id, speed_blend, swing_t, flash_t)`
+- `gbx.actor.set_pos(id, x, z, yaw)` / `set_weapon(id, w)` / `set_model(id, m)` / `set_hp(id, hp, max_hp)` / `set_color(id, r, g, b)` / `set_label(id, text)` / `set_anim(id, speed_blend, swing_t, flash_t)` / `set_scale_xyz(id, sx, sy, sz)` / `set_y_offset(id, y_off)`
+- `gbx.world.height_at(x, z)` — synchronous 3D terrain elevation lookup (for Tactics High Ground / chasm detection!).
 - `gbx.actor.damage(id, amount, kx, kz, is_crit)`
 
 ### Combat & Projectiles (`gbx.combat`)
@@ -136,6 +141,7 @@ Just like Nintendo's shared cast, every `.gbx` game can immediately spawn any of
 ### 3D FX, Dynamic Lights & Camera (`gbx.fx` & `gbx.camera`)
 - `gbx.fx.beam(x0, y0, z0, x1, y1, z1, r, g, b, width)` — glowing 3D energy tether / laser beam.
 - `gbx.fx.ring(x, z, radius, r, g, b)` — glowing ground telegraph / plate / AoE ring.
+- `gbx.fx.tile(x, z, size, r, g, b)` — glowing terrain-conforming square tile for Tactics SRPG move/attack/cursor ranges!
 - `gbx.fx.loot_beam(x, z, r, g, b, height)` — vertical Diablo/Torchlight glowing rarity pillar.
 - `gbx.fx.light(slot_0_or_1, x, y, z, radius, r, g, b, intensity)` — real-time GPU dynamic point light!
 - `gbx.fx.shake(intensity, duration)` / `gbx.fx.hitstop(secs)`
@@ -145,15 +151,17 @@ Just like Nintendo's shared cast, every `.gbx` game can immediately spawn any of
 ### UI, Audio & Save (`gbx.ui`, `gbx.audio`, `gbx.save`)
 - `gbx.ui.set_hud({ custom_left, hp, max_hp, mp, max_mp, hp2, max_hp2, p1_label, p2_label, boss_name, boss_hp, boss_max_hp, skills, banner, time_label, prompt_hint })`
 - `gbx.ui.toast(text, secs)` / `gbx.ui.popup(x, y, z, text, r, g, b)` / `gbx.ui.show_dialog(...)` / `gbx.ui.open_menu(...)` / `gbx.ui.open_trade(...)`
-- `gbx.audio.start_bgm(gain, theme)` / `gbx.audio.play_sfx(name, vol)` (presets: `slash`, `whirlwind`, `fireball`, `gun`, `shotgun`, `laser`, `hit`, `crit`, `hurt`, `dash`, `loot`, `plate`, `bridge`, `victory`, `gameover`, `coin`, `chop`, `build`, `portal`)
+- `gbx.audio.start_bgm(gain, theme)` / `gbx.audio.play_sfx(name, vol)` (presets: `slash`, `whirlwind`, `fireball`, `gun`, `shotgun`, `laser`, `hit`, `crit`, `hurt`, `dash`, `loot`, `plate`, `bridge`, `victory`, `gameover`, `coin`, `chop`, `build`, `portal`, `tile_move`, `turn_start`, `eat`, `gulp`, `combo`, `alarm`)
 - `gbx.save.write(slot, lua_table)` / `gbx.save.read(slot)` / `gbx.save.exists(slot)`
 
 ---
 
 ## 6. Included Cross-Genre Showcase Games (`examples/`)
 
-All four games run on the exact same `runtime-gizbox` binary:
+All six games run on the exact same `runtime-gizbox` binary:
 1. `examples/little-hunter/` — Island survival + manual arithmetic trading RPG (`ranger`, `merchant`, `fox`, `hen`)
 2. `examples/twin-sparks/` — Dual-gamepad / Single-handheld Dual-Stick Co-op Puzzle (`spark_red`, `spark_cyan`, `fox`)
 3. `examples/ember-dungeon/` — Torchlight/Diablo 3D Dungeon ARPG (`knight`, `mage`, `skeleton`, `slime`, `boss_golem`)
 4. `examples/neon-breach/` — Top-Down 3D Twin-Stick Cover Shooter (`gunner`, `drone`, `skeleton`, `boss_golem`)
+5. `examples/ember-tactics/` — 3D Terraced Turn-Based Strategy RPG (`knight`, `mage`, `gunner`, `fox`, `skeleton`, `slime`, `boss_golem`)
+6. `examples/overeaten-gbx/` — Conveyor-Belt Sushi Remake of *Overeaten* (`rogue`, `knight`, `mage`, `ranger`, `boss_golem`, `skeleton`, `chef`, `plate`)

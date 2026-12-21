@@ -1,0 +1,20 @@
+{
+  "name": "Ember Citadel Board",
+  "name_zh": "星火要塞 · 高低差棋盘",
+  "terrain_preset": "tactics_grid",
+  "chunk_size": 32.0,
+  "player_spawn": [0.0, 6.0],
+  "props": [
+    { "prefab": "portal_gate",   "x":  0.0, "z": -10.3, "collider_radius": 0.0 },
+    { "prefab": "stone_pillar",  "x": -5.4, "z":  -9.6, "collider_radius": 0.6 },
+    { "prefab": "stone_pillar",  "x":  5.4, "z":  -9.6, "collider_radius": 0.6 },
+    { "prefab": "tactics_cover", "x": -9.5, "z":  -1.0, "yaw": 1.57, "collider_radius": 0.0 },
+    { "prefab": "tactics_cover", "x":  9.5, "z":   1.0, "yaw": 1.57, "collider_radius": 0.0 },
+    { "prefab": "tactics_cover", "x": -3.0, "z":  -9.8, "yaw": 0.0,  "collider_radius": 0.0 },
+    { "prefab": "tactics_cover", "x":  3.0, "z":  -9.8, "yaw": 0.0,  "collider_radius": 0.0 },
+    { "prefab": "torch_sconce",  "x": -9.2, "z":  -9.2, "collider_radius": 0.0 },
+    { "prefab": "torch_sconce",  "x":  9.2, "z":  -9.2, "collider_radius": 0.0 },
+    { "prefab": "torch_sconce",  "x": -9.2, "z":   9.2, "collider_radius": 0.0 },
+    { "prefab": "torch_sconce",  "x":  9.2, "z":   9.2, "collider_radius": 0.0 }
+  ]
+}

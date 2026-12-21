@@ -159,6 +159,14 @@ pub struct PrefabLibrary {
     pub portal_frame_m: MeshData,
     pub portal_core_m: MeshData,
     pub temple_wall_m: MeshData,
+    // Tactics SRPG & Conveyor-Belt Sushi Hall prefabs
+    pub conveyor_seg_m: MeshData,
+    pub conveyor_belt_m: MeshData,
+    pub sushi_stool_m: MeshData,
+    pub paper_lantern_m: MeshData,
+    pub paper_lantern_glow_m: MeshData,
+    pub tatami_mat_m: MeshData,
+    pub tactics_cover_m: MeshData,
     pub boat_mesh: GpuMesh,
     pub hen_mesh: GpuMesh,
     pub billboard_mesh: GpuMesh,
@@ -451,6 +459,51 @@ impl PrefabLibrary {
         meshes::add_box(&mut temple_wall_m, Vec3::new(0.0, 0.65, 0.0), Vec3::new(3.4, 1.30, 0.68), [0.80, 0.74, 0.60]);
         meshes::add_box(&mut temple_wall_m, Vec3::new(0.0, 1.36, 0.0), Vec3::new(3.52, 0.18, 0.78), [0.90, 0.84, 0.68]);
 
+        // Conveyor-belt sushi counter segment (warm hinoki timber skirt + steel rail + conveyor top)
+        let mut conveyor_seg_m = MeshData::new();
+        meshes::add_box(&mut conveyor_seg_m, Vec3::new(0.0, 0.42, 0.0), Vec3::new(2.22, 0.84, 1.18), [0.68, 0.48, 0.30]);
+        meshes::add_box(&mut conveyor_seg_m, Vec3::new(0.0, 0.87, 0.0), Vec3::new(2.26, 0.08, 1.28), [0.82, 0.64, 0.42]);
+        // Dark timber trim rails along counter base
+        meshes::add_box(&mut conveyor_seg_m, Vec3::new(0.0, 0.08, 0.0), Vec3::new(2.26, 0.16, 1.22), [0.34, 0.22, 0.14]);
+        let mut conveyor_belt_m = MeshData::new();
+        meshes::add_box(&mut conveyor_belt_m, Vec3::new(0.0, 0.92, 0.0), Vec3::new(2.24, 0.05, 0.68), [0.22, 0.24, 0.28]);
+        meshes::add_box(&mut conveyor_belt_m, Vec3::new(0.0, 0.945, -0.36), Vec3::new(2.24, 0.04, 0.06), [0.76, 0.80, 0.86]);
+        meshes::add_box(&mut conveyor_belt_m, Vec3::new(0.0, 0.945, 0.36), Vec3::new(2.24, 0.04, 0.06), [0.76, 0.80, 0.86]);
+
+        // Japanese wooden dining bar stool
+        let mut sushi_stool_m = MeshData::new();
+        meshes::add_box(&mut sushi_stool_m, Vec3::new(0.0, 0.48, 0.0), Vec3::new(0.56, 0.10, 0.56), [0.82, 0.62, 0.38]);
+        for &(lx, lz) in &[(-0.20, -0.20), (0.20, -0.20), (-0.20, 0.20), (0.20, 0.20)] {
+            meshes::add_box(&mut sushi_stool_m, Vec3::new(lx, 0.23, lz), Vec3::new(0.08, 0.46, 0.08), [0.44, 0.30, 0.18]);
+        }
+
+        // Izakaya paper lantern on timber post + warm glowing lantern body
+        let mut paper_lantern_m = MeshData::new();
+        meshes::add_box(&mut paper_lantern_m, Vec3::new(0.0, 1.10, 0.0), Vec3::new(0.14, 2.20, 0.14), [0.34, 0.22, 0.14]);
+        meshes::add_box(&mut paper_lantern_m, Vec3::new(0.22, 2.15, 0.0), Vec3::new(0.56, 0.10, 0.12), [0.34, 0.22, 0.14]);
+        meshes::add_box(&mut paper_lantern_m, Vec3::new(0.42, 1.98, 0.0), Vec3::new(0.28, 0.06, 0.28), [0.16, 0.14, 0.16]);
+        meshes::add_box(&mut paper_lantern_m, Vec3::new(0.42, 1.48, 0.0), Vec3::new(0.28, 0.06, 0.28), [0.16, 0.14, 0.16]);
+        let mut paper_lantern_glow_m = MeshData::new();
+        meshes::add_ellipsoid(
+            &mut paper_lantern_glow_m, 0.22, 0.28, 0.22,
+            if handheld { 5 } else { 8 }, if handheld { 8 } else { 12 },
+            [1.0, 0.52, 0.24],
+            Mat4::translation(Vec3::new(0.42, 1.73, 0.0)),
+            |_| 1.0,
+        );
+
+        // Woven tatami floor mat with indigo border
+        let mut tatami_mat_m = MeshData::new();
+        meshes::add_box(&mut tatami_mat_m, Vec3::new(0.0, 0.03, 0.0), Vec3::new(2.45, 0.06, 1.45), [0.22, 0.26, 0.42]);
+        meshes::add_box(&mut tatami_mat_m, Vec3::new(0.0, 0.04, 0.0), Vec3::new(2.24, 0.06, 1.24), [0.68, 0.72, 0.46]);
+
+        // Tactics SRPG half-height stone battlement parapet
+        let mut tactics_cover_m = MeshData::new();
+        meshes::add_box(&mut tactics_cover_m, Vec3::new(0.0, 0.34, 0.0), Vec3::new(1.88, 0.68, 0.46), [0.58, 0.56, 0.54]);
+        for &mx in &[-0.64f32, 0.0, 0.64] {
+            meshes::add_box(&mut tactics_cover_m, Vec3::new(mx, 0.80, 0.0), Vec3::new(0.42, 0.26, 0.50), [0.68, 0.65, 0.62]);
+        }
+
         let boat_mesh = renderer.upload_mesh(gpu, &meshes::build_rowboat_lod(handheld), "rowboat")?;
         let hen_mesh = renderer.upload_mesh(gpu, &meshes::build_hen_lod(handheld), "hen")?;
         let billboard_mesh = renderer.upload_mesh(gpu, &gizbox::anim::build_billboard_quad(), "billboard_quad")?;
@@ -516,6 +569,13 @@ impl PrefabLibrary {
             portal_frame_m,
             portal_core_m,
             temple_wall_m,
+            conveyor_seg_m,
+            conveyor_belt_m,
+            sushi_stool_m,
+            paper_lantern_m,
+            paper_lantern_glow_m,
+            tatami_mat_m,
+            tactics_cover_m,
             boat_mesh,
             hen_mesh,
             billboard_mesh,
@@ -620,6 +680,88 @@ pub fn build_terrain_preset(
             let (tv, ti) = meshes::build_terrain_mesh(&hf);
             let (w_cols, w_rows) = if handheld { (24, 20) } else { (64, 56) };
             let (wv, wi) = meshes::build_water_mesh(&hf, w_cols, w_rows, |_, _| 0.45);
+            (hf, tv, ti, wv, wi)
+        }
+        "tactics_grid" => {
+            // 10×10 terraced 3D Tactics SRPG chessboard (2.0m per tile, x,z in [-10..10])
+            // Features high-ground stone citadels (+25% dmg bonus), central chasm trenches (knockback KO!), and crisp checkerboard shading!
+            let (cols, rows) = if handheld { (42, 42) } else { (84, 84) };
+            let mut hf = Heightfield::new(cols, rows, -14.0, 14.0, -14.0, 14.0, -0.35);
+            for r in 0..hf.rows {
+                for c in 0..hf.cols {
+                    let (x, z) = hf.grid_xz(c, r);
+                    let idx = hf.idx(c, r);
+                    let gx = ((x + 10.0) * 0.5).floor() as i32;
+                    let gz = ((z + 10.0) * 0.5).floor() as i32;
+                    let in_board = (0..10).contains(&gx) && (0..10).contains(&gz);
+                    let is_chasm = !in_board || ((gx == 4 || gx == 5) && (gz == 2 || gz == 7));
+                    let is_high = in_board
+                        && !is_chasm
+                        && (((gx == 1 || gx == 2) && (3..=5).contains(&gz))
+                            || ((gx == 7 || gx == 8) && (4..=6).contains(&gz))
+                            || ((3..=6).contains(&gx) && gz <= 1));
+                    let h = if is_chasm {
+                        -1.10
+                    } else if is_high {
+                        1.35
+                    } else {
+                        0.45
+                    };
+                    hf.heights[idx] = h;
+                    let checker = ((gx + gz) & 1) as f32;
+                    if is_chasm {
+                        hf.splats[idx] = [0.20, 0.0, 0.80, 0.42];
+                    } else if is_high {
+                        // Crisp warm sandstone / pale rock citadel tiles
+                        hf.splats[idx] = [0.46 - checker * 0.14, 0.04, 0.50 + checker * 0.14, 0.90 + checker * 0.10];
+                    } else {
+                        // Crisp emerald meadow & stone chessboard tiles
+                        hf.splats[idx] = [0.16 + checker * 0.12, 0.68 - checker * 0.14, 0.16 + checker * 0.02, 0.86 + checker * 0.12];
+                    }
+                }
+            }
+            let (tv, ti) = meshes::build_terrain_mesh(&hf);
+            let (w_cols, w_rows) = if handheld { (20, 20) } else { (48, 48) };
+            let (wv, wi) = meshes::build_water_mesh(&hf, w_cols, w_rows, |_, _| 0.55);
+            (hf, tv, ti, wv, wi)
+        }
+        "sushi_room" => {
+            // Cozy Japanese conveyor-belt sushi dining hall floating on harbor bay water (supports Opening, Twin-Loop, Tatami tier & Ferry rooms!)
+            let (cols, rows) = if handheld { (36, 32) } else { (76, 68) };
+            let mut hf = Heightfield::new(cols, rows, -14.5, 14.5, -12.0, 12.0, -0.45);
+            for r in 0..hf.rows {
+                for c in 0..hf.cols {
+                    let (x, z) = hf.grid_xz(c, r);
+                    let idx = hf.idx(c, r);
+                    let inside = x.abs() <= 10.2 && z.abs() <= 8.2;
+                    let kitchen = x.abs() <= 2.4 && z.abs() <= 1.7;
+                    let tatami = x >= 5.2 && x <= 9.8 && z.abs() <= 5.8;
+                    let h = if !inside {
+                        -1.20
+                    } else if tatami {
+                        0.56
+                    } else if kitchen {
+                        0.02
+                    } else {
+                        0.12
+                    };
+                    hf.heights[idx] = h;
+                    let tile = (((x * 0.5).floor() as i32 + (z * 0.5).floor() as i32) & 1) as f32;
+                    if !inside {
+                        hf.splats[idx] = [0.55, 0.0, 0.45, 0.55];
+                    } else if tatami {
+                        hf.splats[idx] = [0.30, 0.62, 0.08, 0.90 + tile * 0.08];
+                    } else if kitchen {
+                        hf.splats[idx] = [0.18, 0.04, 0.78, 0.74 + tile * 0.10];
+                    } else {
+                        // Warm hinoki oak dining floor
+                        hf.splats[idx] = [0.76, 0.06, 0.18, 0.86 + tile * 0.10];
+                    }
+                }
+            }
+            let (tv, ti) = meshes::build_terrain_mesh(&hf);
+            let (w_cols, w_rows) = if handheld { (20, 18) } else { (48, 42) };
+            let (wv, wi) = meshes::build_water_mesh(&hf, w_cols, w_rows, |_, _| 0.40);
             (hf, tv, ti, wv, wi)
         }
         "flat_meadow" => {
@@ -964,6 +1106,28 @@ pub fn bake_chunk_draws(
             "temple_wall" => {
                 let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
                 batcher.push(&lib.temple_wall_m, m, MaterialKind::Rock, None, None, [1.0; 4], 0.84, 0.0, 0.70, 0.0, 0.0, 0.0, false, true, gy, [0.0; 3], 0.0, 0.0);
+            }
+            "conveyor_seg" => {
+                let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
+                batcher.push(&lib.conveyor_seg_m, m, MaterialKind::Planks, None, None, [1.0; 4], 0.76, 0.0, 0.70, 0.0, 0.0, 0.0, false, true, gy, [0.0; 3], 0.0, 0.0);
+                batcher.push(&lib.conveyor_belt_m, m, MaterialKind::Solid, None, None, [1.0; 4], 0.44, 0.35, 0.0, 0.0, 0.0, 0.0, false, false, gy, [0.0; 3], 0.0, 0.0);
+            }
+            "sushi_stool" => {
+                let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
+                batcher.push(&lib.sushi_stool_m, m, MaterialKind::Planks, None, None, [1.0; 4], 0.80, 0.0, 0.70, 0.0, 0.0, 0.0, false, !handheld, gy, [0.0; 3], 0.0, 0.0);
+            }
+            "paper_lantern" => {
+                let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
+                batcher.push(&lib.paper_lantern_m, m, MaterialKind::Wood, None, None, [1.0; 4], 0.86, 0.0, 0.6, 0.0, 0.0, 0.0, false, false, gy, [0.0; 3], 0.0, 0.0);
+                batcher.push(&lib.paper_lantern_glow_m, m, MaterialKind::Solid, None, None, [1.0; 4], 0.50, 0.0, 0.0, 0.0, 0.0, 0.0, false, false, gy, [1.80, 0.72, 0.24], 2.1, 0.0);
+            }
+            "tatami_mat" => {
+                let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
+                batcher.push(&lib.tatami_mat_m, m, MaterialKind::Canvas, None, None, [1.0; 4], 0.90, 0.0, 0.3, 0.0, 0.0, 0.0, false, false, gy, [0.0; 3], 0.0, 0.0);
+            }
+            "tactics_cover" => {
+                let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
+                batcher.push(&lib.tactics_cover_m, m, MaterialKind::Rock, None, None, [1.0; 4], 0.86, 0.0, 0.85, 0.0, 0.0, 0.0, false, true, gy, [0.0; 3], 0.0, 0.0);
             }
             _ => {
                 // Unknown prefab gracefully falls back to a wooden crate so external scenes never crash!

@@ -624,7 +624,7 @@ impl UiSystem {
                     let r2 = (mp / mmp.max(1.0)).clamp(0.0, 1.0);
                     let x2 = pad + 20.0 + bw;
                     hud.progress_bar(x2, vy, bw, vh, r2, [0.22, 0.68, 0.98, 0.95], [0.10, 0.12, 0.15, 0.90], [0.92, 0.84, 0.62, 0.50]);
-                    let lbl2 = format!("MP {:.0}/{:.0}", mp.max(0.0), mmp);
+                    let lbl2 = self.hud.p2_label.clone().unwrap_or_else(|| format!("MP {:.0}/{:.0}", mp.max(0.0), mmp));
                     hud.text(x2 + 6.0, vy + 1.0, font_sm, &lbl2, [1.0, 0.98, 0.95, 0.98]);
                 }
             }
@@ -647,6 +647,7 @@ impl UiSystem {
         );
 
         // Optional Boss Health Bar (centered below top bar)
+        let mut boss_bar_bottom = pad + left_h;
         if !self.is_modal_open() {
             if let (Some(ref bname), Some(bhp), Some(bmhp)) =
                 (&self.hud.boss_name, self.hud.boss_hp, self.hud.boss_max_hp)
@@ -656,6 +657,7 @@ impl UiSystem {
                     let bh = if compact { 34.0 } else { 40.0 };
                     let bx = (w - bw) * 0.5;
                     let by = pad + left_h + 6.0;
+                    boss_bar_bottom = by + bh;
                     hud.bordered_panel(bx, by, bw, bh, [0.08, 0.03, 0.05, 0.88], [0.96, 0.48, 0.20, 0.85], 1.5);
                     hud.text_centered(w * 0.5, by + 3.0, font_sm, bname, [1.0, 0.88, 0.62, 1.0]);
                     hud.progress_bar(
@@ -777,13 +779,13 @@ impl UiSystem {
             );
         }
 
-        // 6. Transient Toast notification (hidden when a modal overlay is open)
+        // 6. Transient Toast notification (hidden when a modal overlay is open; clears Boss HP bar!)
         if !self.is_modal_open() {
             if let Some((msg, _)) = &self.toast {
                 let tw = (hud.measure(msg, font_sm) + 24.0).min(w - 24.0);
                 let th = font_sm + 14.0;
                 let tx = (w - tw) * 0.5;
-                let ty = pad + left_h + 6.0;
+                let ty = boss_bar_bottom + 6.0;
                 hud.bordered_panel(
                     tx,
                     ty,
@@ -901,9 +903,21 @@ impl UiSystem {
                 }
             }
             ActiveOverlay::Menu { spec, focus } => {
-                let pw = (w - 36.0).min(if compact { 500.0 } else { 560.0 });
-                let row_h = font_md + 16.0;
-                let ph = (94.0 + spec.items.len() as f32 * row_h).min(h - 32.0);
+                let pw = (w - 36.0).min(if compact { 520.0 } else { 580.0 });
+                let two_line = spec.items.iter().any(|it| {
+                    if it.subtitle.is_empty() {
+                        return false;
+                    }
+                    let tw = hud.measure(&it.title, font_md);
+                    let sw = hud.measure(&it.subtitle, font_sm);
+                    tw + sw + 32.0 > pw - 44.0
+                });
+                let row_h = if two_line {
+                    font_md + font_sm + 22.0
+                } else {
+                    font_md + 16.0
+                };
+                let ph = (96.0 + spec.items.len() as f32 * row_h).min(h - 28.0);
                 let px = (w - pw) * 0.5;
                 let py = (h - ph) * 0.5;
                 hud.rect(0.0, 0.0, w, h, [0.01, 0.04, 0.05, 0.56]);
@@ -938,10 +952,17 @@ impl UiSystem {
                     } else {
                         [0.90, 0.93, 0.90, 0.95]
                     };
-                    hud.text(px + 22.0, ry + 5.0, font_md, &title, tcol);
-                    if !item.subtitle.is_empty() {
-                        let sw = hud.measure(&item.subtitle, font_sm);
-                        hud.text(px + pw - 22.0 - sw, ry + 7.0, font_sm, &item.subtitle, [0.80, 0.88, 0.76, 0.92]);
+                    if two_line {
+                        hud.text(px + 22.0, ry + 5.0, font_md, &title, tcol);
+                        if !item.subtitle.is_empty() {
+                            hud.text(px + 24.0, ry + font_md + 10.0, font_sm, &item.subtitle, [0.76, 0.88, 0.78, 0.92]);
+                        }
+                    } else {
+                        hud.text(px + 22.0, ry + 5.0, font_md, &title, tcol);
+                        if !item.subtitle.is_empty() {
+                            let sw = hud.measure(&item.subtitle, font_sm);
+                            hud.text(px + pw - 22.0 - sw, ry + 7.0, font_sm, &item.subtitle, [0.80, 0.88, 0.76, 0.92]);
+                        }
                     }
                 }
                 hud.text_centered(

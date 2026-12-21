@@ -20,6 +20,8 @@ pub enum HatStyle {
     AviatorCap,
     Beret,
     Skull,
+    ChefToque,
+    Hood,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -200,6 +202,42 @@ impl HumanoidStyle {
             accent_glow: Some([1.0, 0.50, 0.12]),
         }
     }
+
+    /// Sushi Master Chef (寿司主厨): crisp white apron coat, indigo headband/scarf, tall pleated chef toque.
+    pub fn chef() -> Self {
+        Self {
+            tunic: [0.94, 0.93, 0.90],
+            trousers: [0.22, 0.25, 0.34],
+            hat: [0.97, 0.96, 0.94],
+            skin: [0.87, 0.69, 0.55],
+            pack: [0.22, 0.28, 0.42],
+            boots: [0.20, 0.18, 0.18],
+            scarf: [0.20, 0.34, 0.62],
+            hat_style: HatStyle::ChefToque,
+            wide_straw_hat: false,
+            carry_staff: false,
+            cape_color: None,
+            accent_glow: None,
+        }
+    }
+
+    /// Hooded Rogue / Traveller (夜宵游侠 / 旅人): forest-emerald hooded cloak, amber scarf, agile boots.
+    pub fn rogue() -> Self {
+        Self {
+            tunic: [0.20, 0.46, 0.36],
+            trousers: [0.24, 0.22, 0.20],
+            hat: [0.18, 0.42, 0.32],
+            skin: [0.86, 0.68, 0.54],
+            pack: [0.46, 0.30, 0.16],
+            boots: [0.26, 0.18, 0.12],
+            scarf: [0.94, 0.64, 0.22],
+            hat_style: HatStyle::Hood,
+            wide_straw_hat: false,
+            carry_staff: false,
+            cape_color: Some([0.16, 0.38, 0.30]),
+            accent_glow: None,
+        }
+    }
 }
 
 pub struct HumanoidRig {
@@ -227,6 +265,20 @@ pub struct HumanoidPose {
     pub chop_t: f32,
     pub time: f32,
     pub scale: f32,
+}
+
+/// Optional non-uniform torso/body scaling (used for belly swelling, squash-and-stretch, etc.).
+#[derive(Clone, Copy, Debug)]
+pub struct BodyScale {
+    pub sx: f32,
+    pub sy: f32,
+    pub sz: f32,
+}
+
+impl Default for BodyScale {
+    fn default() -> Self {
+        Self { sx: 1.0, sy: 1.0, sz: 1.0 }
+    }
 }
 
 impl HumanoidRig {
@@ -434,6 +486,16 @@ impl HumanoidRig {
                 }
                 add_tapered_tube(&mut head, 0.23, 0.27, 0.108, 0.112, seg_mid, 1, [0.32, 0.30, 0.36], [0.32, 0.30, 0.36], false, true, Mat4::IDENTITY);
             }
+            HatStyle::ChefToque => {
+                // Tall white chef hat with pleated puffy crown
+                add_tapered_tube(&mut head, 0.21, 0.34, 0.112, 0.125, seg_hi, 1, style.hat, style.hat, false, false, Mat4::IDENTITY);
+                add_ellipsoid(&mut head, 0.145, 0.12, 0.145, stk_mid, seg_hi, style.hat, Mat4::translation(Vec3::new(0.0, 0.38, 0.0)), |_| 1.0);
+            }
+            HatStyle::Hood => {
+                // Soft draped adventurer hood framing the face
+                add_ellipsoid(&mut head, 0.126, 0.140, 0.135, stk_hi, seg_hi, style.hat, Mat4::translation(Vec3::new(0.0, 0.19, -0.022)), |_| 1.0);
+                add_tapered_tube(&mut head, 0.24, 0.35, 0.11, 0.03, seg_mid, 1, style.hat, style.hat, false, true, Mat4::translation(Vec3::new(0.0, 0.0, -0.06)).mul(Mat4::rotation_x(-0.45)));
+            }
         }
 
         // 4. Upper arm (pivot at shoulder y=0, extends down to -0.27)
@@ -633,6 +695,34 @@ impl HumanoidRig {
         fast_lod: bool,
         out: &mut Vec<DrawItem>,
     ) {
+        self.emit_styled_scaled(
+            pose,
+            BodyScale::default(),
+            terrain,
+            weapon_override,
+            aim_gun_pose,
+            tint,
+            emissive,
+            emissive_strength,
+            fast_lod,
+            out,
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn emit_styled_scaled(
+        &self,
+        pose: &HumanoidPose,
+        body_scale: BodyScale,
+        terrain: &Heightfield,
+        weapon_override: Option<GpuMesh>,
+        aim_gun_pose: bool,
+        tint: [f32; 4],
+        emissive: [f32; 3],
+        emissive_strength: f32,
+        fast_lod: bool,
+        out: &mut Vec<DrawItem>,
+    ) {
         let s = pose.scale;
         let sb = pose.speed_blend.clamp(0.0, 1.0);
         let phase = pose.walk_phase;
@@ -652,14 +742,14 @@ impl HumanoidRig {
                 pose.pos.x,
                 pose.pos.z,
                 if on_deck { pose.pos.y } else { -100.0 },
-                0.58 * s,
+                0.58 * s * body_scale.sx.max(body_scale.sz),
                 0.52,
             ));
             let model = Mat4::translation(Vec3::new(pose.pos.x, base_y - 0.025 * s + bob, pose.pos.z))
                 .mul(Mat4::rotation_y(pose.yaw))
                 .mul(Mat4::rotation_z(sway))
                 .mul(Mat4::rotation_x(lunge))
-                .mul(Mat4::scale(Vec3::new(s, s, s)));
+                .mul(Mat4::scale(Vec3::new(s * body_scale.sx, s * body_scale.sy, s * body_scale.sz)));
             let mut d = DrawItem::opaque(self.static_idle, model, MaterialKind::Canvas, base_y);
             d.roughness = 0.78;
             d.tint = tint;
@@ -771,7 +861,8 @@ impl HumanoidRig {
             out.push(item);
         };
 
-        push(self.torso_pack, body_m, MaterialKind::Canvas, 0.80, true);
+        let torso_m = body_m.mul(Mat4::scale(Vec3::new(body_scale.sx, body_scale.sy, body_scale.sz)));
+        push(self.torso_pack, torso_m, MaterialKind::Canvas, 0.80, true);
         push(self.head_hat, head_m, MaterialKind::Canvas, 0.80, true);
 
         for &(thigh_l, calf_l, boot_l) in &leg_local_mats {

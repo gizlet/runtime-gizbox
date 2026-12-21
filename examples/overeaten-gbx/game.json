@@ -1,0 +1,16 @@
+{
+  "id": "io.gizlet.overeaten-gbx",
+  "name": "Overeaten Gizbox Edition",
+  "name_zh": "自助大胃王 · Gizbox重制",
+  "version": "0.4.0",
+  "entry_script": "scripts/main.lua",
+  "initial_scene": "scenes/dining.json",
+  "window_title": "自助大胃王 · Overeaten (gizbox Remake)",
+  "target_fps": 60,
+  "mode": "scripted",
+  "input_mode": "single",
+  "lighting": "sushi",
+  "bgm": "sushi",
+  "camera_distance": 21.5,
+  "camera_pitch_deg": 52.0
+}

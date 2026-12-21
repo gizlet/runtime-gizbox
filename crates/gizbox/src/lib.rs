@@ -8,7 +8,7 @@ pub mod mesh_opt;
 pub mod meshes;
 
 pub use cast::{CastEntry, CastRegistry, WeaponKind, BUILTIN_CAST};
-pub use character::{HatStyle, HumanoidPose, HumanoidRig, HumanoidStyle};
+pub use character::{BodyScale, HatStyle, HumanoidPose, HumanoidRig, HumanoidStyle};
 pub use gltf_loader::{load_gltf_model, load_gltf_variants, GltfLoadOptions, GltfModel, ModelPart};
 pub use mesh_opt::StaticBatcher;
 

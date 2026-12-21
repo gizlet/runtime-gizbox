@@ -1,0 +1,48 @@
+{
+  "name": "Harbor Conveyor Sushi Hall",
+  "name_zh": "港湾回转寿司大厅",
+  "terrain_preset": "sushi_room",
+  "chunk_size": 32.0,
+  "player_spawn": [0.0, 5.2],
+  "props": [
+    { "prefab": "conveyor_seg", "x": -3.3, "z": -2.6, "yaw": 0.0,    "collider_radius": 0.78 },
+    { "prefab": "conveyor_seg", "x": -1.1, "z": -2.6, "yaw": 0.0,    "collider_radius": 0.78 },
+    { "prefab": "conveyor_seg", "x":  1.1, "z": -2.6, "yaw": 0.0,    "collider_radius": 0.78 },
+    { "prefab": "conveyor_seg", "x":  3.3, "z": -2.6, "yaw": 0.0,    "collider_radius": 0.78 },
+    { "prefab": "conveyor_seg", "x": -3.3, "z":  2.6, "yaw": 0.0,    "collider_radius": 0.78 },
+    { "prefab": "conveyor_seg", "x": -1.1, "z":  2.6, "yaw": 0.0,    "collider_radius": 0.78 },
+    { "prefab": "conveyor_seg", "x":  1.1, "z":  2.6, "yaw": 0.0,    "collider_radius": 0.78 },
+    { "prefab": "conveyor_seg", "x":  3.3, "z":  2.6, "yaw": 0.0,    "collider_radius": 0.78 },
+    { "prefab": "conveyor_seg", "x": -4.2, "z": -2.05, "yaw": 1.5708, "collider_radius": 0.78 },
+    { "prefab": "conveyor_seg", "x": -4.2, "z":  0.0,  "yaw": 1.5708, "collider_radius": 0.78 },
+    { "prefab": "conveyor_seg", "x": -4.2, "z":  2.05, "yaw": 1.5708, "collider_radius": 0.78 },
+    { "prefab": "conveyor_seg", "x":  4.2, "z": -2.05, "yaw": 1.5708, "collider_radius": 0.78 },
+    { "prefab": "conveyor_seg", "x":  4.2, "z":  0.0,  "yaw": 1.5708, "collider_radius": 0.78 },
+    { "prefab": "conveyor_seg", "x":  4.2, "z":  2.05, "yaw": 1.5708, "collider_radius": 0.78 },
+
+    { "prefab": "sushi_stool",  "x": -2.8, "z":  4.8, "collider_radius": 0.30 },
+    { "prefab": "sushi_stool",  "x":  2.8, "z":  4.8, "collider_radius": 0.30 },
+    { "prefab": "sushi_stool",  "x": -2.8, "z": -4.8, "collider_radius": 0.30 },
+    { "prefab": "sushi_stool",  "x":  2.8, "z": -4.8, "collider_radius": 0.30 },
+    { "prefab": "sushi_stool",  "x": -6.6, "z": -1.6, "collider_radius": 0.30 },
+    { "prefab": "sushi_stool",  "x": -6.6, "z":  1.6, "collider_radius": 0.30 },
+
+    { "prefab": "tatami_mat",   "x":  7.6, "z": -2.2, "yaw": 0.0,    "collider_radius": 0.0 },
+    { "prefab": "tatami_mat",   "x":  7.6, "z":  2.2, "yaw": 0.0,    "collider_radius": 0.0 },
+    { "prefab": "cabin_table",  "x":  7.6, "z":  0.0, "scale": 0.85, "collider_radius": 0.72 },
+    { "prefab": "barrel",       "x": -1.5, "z": -0.9, "scale": 0.75, "collider_radius": 0.35 },
+    { "prefab": "barrel",       "x":  1.6, "z": -0.9, "scale": 0.75, "collider_radius": 0.35 },
+
+    { "prefab": "paper_lantern","x": -6.5, "z": -4.6, "yaw": 0.6,    "collider_radius": 0.35 },
+    { "prefab": "paper_lantern","x":  6.5, "z": -4.6, "yaw": 2.5,    "collider_radius": 0.35 },
+    { "prefab": "paper_lantern","x": -6.5, "z":  4.6, "yaw": -0.6,   "collider_radius": 0.35 },
+    { "prefab": "paper_lantern","x":  6.5, "z":  4.6, "yaw": -2.5,   "collider_radius": 0.35 },
+
+    { "prefab": "fence", "x": -7.5, "z": -7.9, "yaw": 0.0, "collider_radius": 0.0 },
+    { "prefab": "fence", "x": -2.5, "z": -7.9, "yaw": 0.0, "collider_radius": 0.0 },
+    { "prefab": "fence", "x":  2.5, "z": -7.9, "yaw": 0.0, "collider_radius": 0.0 },
+    { "prefab": "fence", "x":  7.5, "z": -7.9, "yaw": 0.0, "collider_radius": 0.0 },
+    { "prefab": "fence", "x": -7.5, "z":  7.9, "yaw": 0.0, "collider_radius": 0.0 },
+    { "prefab": "fence", "x":  7.5, "z":  7.9, "yaw": 0.0, "collider_radius": 0.0 }
+  ]
+}

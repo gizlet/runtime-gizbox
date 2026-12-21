@@ -37,6 +37,10 @@ pub struct PlayerInputSnap {
     pub r1_pressed: bool,
     pub l2_pressed: bool,
     pub r2_pressed: bool,
+    pub up_pressed: bool,
+    pub down_pressed: bool,
+    pub left_pressed: bool,
+    pub right_pressed: bool,
 }
 
 /// Read-only snapshot of a dynamic runtime actor exposed to Lua (`gbx.actor.get/list`).
@@ -85,6 +89,7 @@ pub struct SpawnActorCmd {
     pub tag: String,
     pub x: f32,
     pub z: f32,
+    pub y_offset: f32,
     pub yaw: f32,
     pub scale: f32,
     pub hp: f32,
@@ -191,6 +196,16 @@ pub enum EngineCommand {
         id: u64,
         label: Option<String>,
     },
+    SetActorScaleXyz {
+        id: u64,
+        sx: f32,
+        sy: f32,
+        sz: f32,
+    },
+    SetActorYOffset {
+        id: u64,
+        y_off: f32,
+    },
     DamageActor {
         id: u64,
         amount: f32,
@@ -244,6 +259,12 @@ pub enum EngineCommand {
         x: f32,
         z: f32,
         radius: f32,
+        color: [f32; 3],
+    },
+    DrawTile {
+        x: f32,
+        z: f32,
+        size: f32,
         color: [f32; 3],
     },
     DrawLootBeam {
@@ -333,7 +354,10 @@ const CAST_LIST_META: &[(&str, &str, &str, &str)] = &[
     ("slime", "晶核史莱姆", "弹性史莱姆怪物", "none"),
     ("drone", "安保机兵", "悬浮射击无人机", "none"),
     ("boss_golem", "黑曜石巨像", "大型 Boss 单位", "greatsword"),
+    ("chef", "寿司主厨", "餐厅主厨/NPC", "none"),
+    ("rogue", "夜宵游侠 · 旅人", "敏捷/大胃王主角", "none"),
     ("hen", "农场小鸡", "可爱动物单位", "none"),
+    ("plate", "回转寿司盘", "可染色美食/道具盘", "none"),
 ];
 
 fn actor_to_table(lua: &Lua, a: &ActorSnap) -> mlua::Result<Table> {
@@ -372,6 +396,7 @@ pub struct ScriptRuntime {
     lua: Lua,
     commands: Rc<RefCell<Vec<EngineCommand>>>,
     snapshot: Rc<RefCell<ScriptSnapshot>>,
+    height_fn: Rc<RefCell<Box<dyn Fn(f32, f32) -> f32>>>,
 }
 
 impl ScriptRuntime {
@@ -400,14 +425,21 @@ impl ScriptRuntime {
         let commands: Rc<RefCell<Vec<EngineCommand>>> = Rc::new(RefCell::new(Vec::new()));
         let snapshot: Rc<RefCell<ScriptSnapshot>> = Rc::new(RefCell::new(ScriptSnapshot::default()));
         let next_actor_id: Rc<Cell<u64>> = Rc::new(Cell::new(100));
-        Self::install_gbx_api(&lua, &commands, &snapshot, &next_actor_id, save_store)
+        let height_fn: Rc<RefCell<Box<dyn Fn(f32, f32) -> f32>>> =
+            Rc::new(RefCell::new(Box::new(|_, _| 0.0)));
+        Self::install_gbx_api(&lua, &commands, &snapshot, &next_actor_id, &height_fn, save_store)
             .map_err(|e| format!("install gbx Lua API: {e}"))?;
 
         Ok(Self {
             lua,
             commands,
             snapshot,
+            height_fn,
         })
+    }
+
+    pub fn set_height_fn(&self, f: impl Fn(f32, f32) -> f32 + 'static) {
+        *self.height_fn.borrow_mut() = Box::new(f);
     }
 
     fn install_gbx_api(
@@ -415,6 +447,7 @@ impl ScriptRuntime {
         commands: &Rc<RefCell<Vec<EngineCommand>>>,
         snapshot: &Rc<RefCell<ScriptSnapshot>>,
         next_actor_id: &Rc<Cell<u64>>,
+        height_fn: &Rc<RefCell<Box<dyn Fn(f32, f32) -> f32>>>,
         save_store: SaveStore,
     ) -> mlua::Result<()> {
         let gbx = lua.create_table()?;
@@ -494,6 +527,10 @@ impl ScriptRuntime {
                     t.set("r1_pressed", p.r1_pressed)?;
                     t.set("l2_pressed", p.l2_pressed)?;
                     t.set("r2_pressed", p.r2_pressed)?;
+                    t.set("up_pressed", p.up_pressed)?;
+                    t.set("down_pressed", p.down_pressed)?;
+                    t.set("left_pressed", p.left_pressed)?;
+                    t.set("right_pressed", p.right_pressed)?;
                     Ok(t)
                 })?,
             )?;
@@ -530,6 +567,7 @@ impl ScriptRuntime {
                     let tag: String = tbl.get("tag").unwrap_or_else(|_| model.clone());
                     let x: f32 = tbl.get("x").unwrap_or(0.0);
                     let z: f32 = tbl.get("z").unwrap_or(0.0);
+                    let y_offset: f32 = tbl.get("y_offset").unwrap_or(0.0);
                     let yaw: f32 = tbl.get("yaw").unwrap_or(0.0);
                     let scale: f32 = tbl.get("scale").unwrap_or(1.0);
                     let max_hp: f32 = tbl.get("max_hp").or_else(|_| tbl.get("hp")).unwrap_or(100.0);
@@ -575,6 +613,7 @@ impl ScriptRuntime {
                         tag,
                         x,
                         z,
+                        y_offset,
                         yaw,
                         scale,
                         hp,
@@ -752,6 +791,26 @@ impl ScriptRuntime {
         {
             let q = Rc::clone(commands);
             actor_tbl.set(
+                "set_scale_xyz",
+                lua.create_function(move |_, (id, sx, sy, sz): (u64, f32, f32, f32)| {
+                    q.borrow_mut().push(EngineCommand::SetActorScaleXyz { id, sx, sy, sz });
+                    Ok(())
+                })?,
+            )?;
+        }
+        {
+            let q = Rc::clone(commands);
+            actor_tbl.set(
+                "set_y_offset",
+                lua.create_function(move |_, (id, y_off): (u64, f32)| {
+                    q.borrow_mut().push(EngineCommand::SetActorYOffset { id, y_off });
+                    Ok(())
+                })?,
+            )?;
+        }
+        {
+            let q = Rc::clone(commands);
+            actor_tbl.set(
                 "damage",
                 lua.create_function(
                     move |_, (id, amount, kx, kz, crit): (u64, f32, Option<f32>, Option<f32>, Option<bool>)| {
@@ -919,6 +978,23 @@ impl ScriptRuntime {
                             z,
                             radius,
                             color: [r.unwrap_or(1.0), g.unwrap_or(0.84), b.unwrap_or(0.28)],
+                        });
+                        Ok(())
+                    },
+                )?,
+            )?;
+        }
+        {
+            let q = Rc::clone(commands);
+            fx_tbl.set(
+                "tile",
+                lua.create_function(
+                    move |_, (x, z, size, r, g, b): (f32, f32, Option<f32>, Option<f32>, Option<f32>, Option<f32>)| {
+                        q.borrow_mut().push(EngineCommand::DrawTile {
+                            x,
+                            z,
+                            size: size.unwrap_or(1.88),
+                            color: [r.unwrap_or(0.26), g.unwrap_or(0.72), b.unwrap_or(1.0)],
                         });
                         Ok(())
                     },
@@ -1140,6 +1216,13 @@ impl ScriptRuntime {
                     });
                     Ok(())
                 })?,
+            )?;
+        }
+        {
+            let hf_cb = Rc::clone(height_fn);
+            world.set(
+                "height_at",
+                lua.create_function(move |_, (x, z): (f32, f32)| Ok((hf_cb.borrow())(x, z)))?,
             )?;
         }
         gbx.set("world", world)?;

@@ -59,6 +59,8 @@ impl ThemeBgmSource {
             "dungeon" | "arpg" | "crypt" => 1,
             "neon" | "shooter" | "cyber" => 2,
             "coop" | "temple" | "spark" => 3,
+            "tactics" | "srpg" => 4,
+            "sushi" | "overeaten" | "dining" => 5,
             _ => 0,
         };
         Self {
@@ -108,12 +110,28 @@ impl PcmSource for ThemeBgmSource {
         ];
         const COOP_BASS: [f32; 4] = [196.00, 164.81, 130.81, 146.83];
 
+        // Noble tactical harp/horn march (SRPG)
+        const TACTICS_MEL: [f32; 16] = [
+            329.63, 392.00, 493.88, 587.33, 493.88, 440.00, 392.00, 0.0,
+            293.66, 392.00, 440.00, 523.25, 493.88, 392.00, 329.63, 0.0,
+        ];
+        const TACTICS_BASS: [f32; 4] = [164.81, 146.83, 130.81, 146.83];
+
+        // Lively Japanese Hirajoshi pentatonic sushi-bar koto/marimba
+        const SUSHI_MEL: [f32; 16] = [
+            440.00, 493.88, 523.25, 659.25, 698.46, 659.25, 523.25, 493.88,
+            440.00, 523.25, 659.25, 880.00, 698.46, 659.25, 523.25, 0.0,
+        ];
+        const SUSHI_BASS: [f32; 4] = [220.00, 174.61, 164.81, 220.00];
+
         let sr = OUTPUT_SAMPLE_RATE as f32;
         let (fire_gain, surf_gain, night) = self.params.load();
         let step_secs = match self.theme {
             1 => 0.48,
             2 => 0.16,
             3 => 0.28,
+            4 => 0.36,
+            5 => 0.22,
             _ => 0.42 + night * 0.14,
         };
         let step_samples = (step_secs * sr) as u64;
@@ -191,6 +209,26 @@ impl PcmSource for ThemeBgmSource {
                     let bass = (std::f32::consts::TAU * bf * bass_t).sin() * bass_env * 0.075;
                     let pan = ((step_idx as f32 / 15.0) - 0.5) * 0.40;
                     (bass + bell * (1.0 - pan), bass + bell * (1.0 + pan))
+                }
+                4 | 5 => {
+                    let mel = if self.theme == 4 { &TACTICS_MEL } else { &SUSHI_MEL };
+                    let btbl = if self.theme == 4 { &TACTICS_BASS } else { &SUSHI_BASS };
+                    let freq = mel[step_idx];
+                    let pluck = if freq > 1.0 {
+                        let decay = if self.theme == 4 { 5.2 } else { 9.5 };
+                        let env = (-local_t * decay).exp() * (local_t * 130.0).min(1.0);
+                        ((std::f32::consts::TAU * freq * local_t).sin()
+                            + (std::f32::consts::TAU * freq * 2.0 * local_t).sin() * 0.28)
+                            * env
+                            * 0.115
+                    } else {
+                        0.0
+                    };
+                    let bf = btbl[bass_idx];
+                    let bass_env = (-bass_t * 2.2).exp() * (bass_t * 25.0).min(1.0);
+                    let bass = (std::f32::consts::TAU * bf * bass_t).sin() * bass_env * 0.08;
+                    let pan = ((step_idx as f32 / 15.0) - 0.5) * 0.35;
+                    (bass + pluck * (1.0 - pan), bass + pluck * (1.0 + pan))
                 }
                 _ => {
                     // Island: kalimba + surf + campfire
@@ -367,6 +405,13 @@ impl AudioSystem {
         self.synth_clips.insert("bridge".into(), synth_chord(&[329.63, 493.88, 659.25, 987.77], 0.36, 0.46));
         self.synth_clips.insert("victory".into(), synth_chord(&[523.25, 659.25, 783.99, 1046.5], 0.52, 0.55));
         self.synth_clips.insert("gameover".into(), synth_tone(260.0, 110.0, 0.48, 0.48, false));
+        // Tactics SRPG & Overeaten Dining SFX
+        self.synth_clips.insert("tile_move".into(), synth_tone(640.0, 740.0, 0.035, 0.26, false));
+        self.synth_clips.insert("turn_start".into(), synth_chord(&[392.0, 587.33, 783.99], 0.24, 0.46));
+        self.synth_clips.insert("eat".into(), synth_tone(340.0, 520.0, 0.09, 0.42, true));
+        self.synth_clips.insert("gulp".into(), synth_chord(&[440.0, 659.25], 0.14, 0.44));
+        self.synth_clips.insert("combo".into(), synth_chord(&[587.33, 783.99, 1046.5], 0.20, 0.48));
+        self.synth_clips.insert("alarm".into(), synth_tone(880.0, 620.0, 0.16, 0.46, false));
     }
 }
 

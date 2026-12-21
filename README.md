@@ -34,28 +34,32 @@ entry = "game.gbx"
    - Sandboxed Lua 5.4 (`gbx.*` API) + atomic JSON save slots (`GIZLET_SAVE_DIR`).
    - Offline `gizbox pack` cooker (`game-kit-pack` ETC2/texture resizing/normal-map stripping).
 
-## Open Creator Platform (`v0.3`) & Built-in Character Cast
+## Open Creator Platform (`v0.4`) & Built-in Character Cast
 
-See [docs/CREATOR_GUIDE.md](docs/CREATOR_GUIDE.md) for the complete Lua 5.4 `gbx.*` API reference, built-in **13-character Gizlet Cast** (`ranger`, `merchant`, `spark_red`, `spark_cyan`, `knight`, `mage`, `gunner`, `fox`, `skeleton`, `slime`, `drone`, `boss_golem`, `hen`), **9 swappable hand socket weapons**, **multi-gamepad + single-handheld dual-stick co-op input**, and high-speed Rust combat/projectile/tether FX primitives.
+See [docs/CREATOR_GUIDE.md](docs/CREATOR_GUIDE.md) for the complete Lua `gbx.*` API reference, built-in **16-entry Gizlet Cast** (`ranger`, `merchant`, `spark_red`, `spark_cyan`, `knight`, `mage`, `gunner`, `fox`, `skeleton`, `slime`, `drone`, `boss_golem`, `chef`, `rogue`, `hen`, `plate`), **9 swappable hand socket weapons**, **multi-gamepad + single-handheld dual-stick co-op input**, **3D tactics grid tiles + smooth board orbit**, **non-uniform body scaling (belly swelling / squash-stretch)**, and high-speed Rust combat/projectile/tether FX primitives.
 
 ### Cross-Genre Showcase Games (`examples/`)
 
-All 4 standalone `.gbx` games run on the exact same `runtime-gizbox` binary with zero Rust game code:
+All **6 standalone `.gbx` games** run on the exact same `runtime-gizbox` binary with zero Rust game code:
 - `examples/little-hunter/` — Island survival + manual arithmetic trading RPG (`ranger`, `merchant`, `fox`, `hen`)
 - `examples/twin-sparks/` — **Co-op Puzzle Adventure** supporting 2 gamepads OR single-handheld Left/Right Dual-Stick Co-op (`spark_red`, `spark_cyan`, `fox`)
 - `examples/ember-dungeon/` — **Torchlight / Diablo-style 3D Dungeon ARPG** with live Knight/Mage swap, glowing loot pillars & Boss fight (`knight`, `mage`, `skeleton`, `slime`, `boss_golem`)
 - `examples/neon-breach/` — **Top-Down 3D Twin-Stick Cover Shooter** with 3 swappable weapons, cover-blocking projectiles & Mech Boss (`gunner`, `drone`, `skeleton`, `boss_golem`)
+- `examples/ember-tactics/` — **3D Turn-Based Strategy RPG (SRPG)** with 10×10 terraced elevation chessboard, BFS move/attack tiles, High Ground +25%, Knockback-into-chasm instant KO & L1/R1 90° smooth board orbit (`knight`, `mage`, `gunner`, `fox`, `skeleton`, `slime`, `boss_golem`)
+- `examples/overeaten-gbx/` — **Conveyor-Belt Sushi Remake (《自助大胃王》)** with 7 authentic dishes, 6 playable heroes, 4 themed rooms (Opening / Order-Color / Tatami VIP / Dark Lantern Ferry), belly swelling & red-line countdown — in ~665 lines of Lua+JSON (`rogue`, `knight`, `mage`, `ranger`, `boss_golem`, `skeleton`, `chef`, `plate`)
 
 ## Quick Start (Desktop)
 
 ```sh
-# List all 13 built-in 3D characters & 9 swappable hand weapons
+# List all 16 built-in 3D cast entries & 9 swappable hand weapons
 cargo run --release -p gizbox-app -- cast
 
-# Scaffold a brand-new .gbx game project (coop | arpg | shooter)
-cargo run --release -p gizbox-app -- init ./my-game --template arpg
+# Scaffold a brand-new .gbx game project (coop | arpg | shooter | tactics | sushi)
+cargo run --release -p gizbox-app -- init ./my-game --template tactics
 
 # Run any example directly from source directory
+cargo run --release -p gizbox-app -- run examples/ember-tactics
+cargo run --release -p gizbox-app -- run examples/overeaten-gbx
 cargo run --release -p gizbox-app -- run examples/ember-dungeon
 cargo run --release -p gizbox-app -- run examples/twin-sparks
 cargo run --release -p gizbox-app -- run examples/neon-breach

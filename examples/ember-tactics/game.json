@@ -1,0 +1,16 @@
+{
+  "id": "io.gizlet.ember-tactics",
+  "name": "Ember Tactics SRPG",
+  "name_zh": "星火战棋 · 3D 战棋",
+  "version": "0.4.0",
+  "entry_script": "scripts/main.lua",
+  "initial_scene": "scenes/board.json",
+  "window_title": "星火战棋 · Ember Tactics (gizbox SRPG)",
+  "target_fps": 60,
+  "mode": "scripted",
+  "input_mode": "single",
+  "lighting": "tactics",
+  "bgm": "tactics",
+  "camera_distance": 25.5,
+  "camera_pitch_deg": 54.0
+}

@@ -38,7 +38,10 @@ pub const BUILTIN_CAST: &[CastEntry] = &[
     CastEntry { id: "slime",      name_zh: "晶核史莱姆",      name_en: "Crystal Slime",  role: "弹性史莱姆怪物",    default_weapon: "none" },
     CastEntry { id: "drone",      name_zh: "安保机兵",        name_en: "Security Drone", role: "悬浮射击无人机",    default_weapon: "none" },
     CastEntry { id: "boss_golem", name_zh: "黑曜石巨像",      name_en: "Obsidian Golem", role: "大型 Boss 单位",    default_weapon: "greatsword" },
+    CastEntry { id: "chef",       name_zh: "寿司主厨",        name_en: "Master Chef",    role: "餐厅主厨/NPC",      default_weapon: "none" },
+    CastEntry { id: "rogue",      name_zh: "夜宵游侠 · 旅人", name_en: "Night Rogue",    role: "敏捷/大胃王主角",   default_weapon: "none" },
     CastEntry { id: "hen",        name_zh: "农场小鸡",        name_en: "Farm Hen",       role: "可爱动物单位",      default_weapon: "none" },
+    CastEntry { id: "plate",      name_zh: "回转寿司盘",      name_en: "Sushi Plate",    role: "可染色美食/道具盘", default_weapon: "none" },
 ];
 
 /// Built-in swappable right-hand socket weapons/tools usable by any humanoid cast member.
@@ -295,17 +298,51 @@ pub fn build_unit_ring_mesh(segments: usize) -> MeshData {
     m
 }
 
+/// Sculpted glazed ceramic sushi plate with rice bed + bright tinted topping (1 GPU draw!).
+pub fn build_plate_mesh(handheld: bool) -> MeshData {
+    let seg = if handheld { 10usize } else { 16 };
+    let mut m = MeshData::new();
+    // Glazed outer rim & base (picks up per-instance dish tint color cleanly!)
+    add_tapered_tube(
+        &mut m, 0.0, 0.06, 0.28, 0.36, seg, 1,
+        [0.92, 0.92, 0.94], [1.0, 1.0, 1.0], true, true, Mat4::IDENTITY,
+    );
+    // Crisp white inner dish well
+    add_tapered_tube(
+        &mut m, 0.055, 0.075, 0.25, 0.25, seg, 1,
+        [0.98, 0.97, 0.94], [0.98, 0.97, 0.94], false, true, Mat4::IDENTITY,
+    );
+    // Twin sushi rice pillows + sculpted nigiri topping!
+    for &ox in &[-0.085f32, 0.085] {
+        add_box(&mut m, Vec3::new(ox, 0.115, 0.0), Vec3::new(0.11, 0.075, 0.22), [0.99, 0.98, 0.94]);
+        add_box(&mut m, Vec3::new(ox, 0.168, 0.0), Vec3::new(0.125, 0.048, 0.27), [1.0, 0.96, 0.92]);
+        // Nori seaweed center belt
+        add_box(&mut m, Vec3::new(ox, 0.155, 0.0), Vec3::new(0.132, 0.062, 0.055), [0.12, 0.18, 0.14]);
+    }
+    m
+}
+
+/// Flat glowing square tile (`1.0 × 0.04 × 1.0`) for Tactics SRPG move/attack/cursor highlighting!
+pub fn build_unit_tile_mesh() -> MeshData {
+    let mut m = MeshData::new();
+    // Inner translucent-looking tile pad + slightly raised bright perimeter border
+    add_box(&mut m, Vec3::new(0.0, 0.022, 0.0), Vec3::new(0.90, 0.032, 0.90), [1.0, 1.0, 1.0]);
+    m
+}
+
 /// Shared GPU bank holding all built-in Gizlet characters, creatures, weapons, and VFX primitives.
 pub struct CastRegistry {
     pub humanoids: HashMap<String, HumanoidRig>,
     pub weapons: HashMap<WeaponKind, GpuMesh>,
     pub slime_mesh: GpuMesh,
     pub drone_mesh: GpuMesh,
+    pub plate_mesh: GpuMesh,
     pub loot_gem_mesh: GpuMesh,
     pub loot_beam_mesh: GpuMesh,
     pub orb_mesh: GpuMesh,
     pub beam_mesh: GpuMesh,
     pub ring_mesh: GpuMesh,
+    pub tile_mesh: GpuMesh,
     pub contact_mesh: GpuMesh,
 }
 
@@ -322,6 +359,8 @@ impl CastRegistry {
             ("gunner", HumanoidStyle::gunner()),
             ("skeleton", HumanoidStyle::skeleton()),
             ("boss_golem", HumanoidStyle::boss_golem()),
+            ("chef", HumanoidStyle::chef()),
+            ("rogue", HumanoidStyle::rogue()),
         ];
         for &(id, style) in roster {
             let rig = HumanoidRig::create_lod(gpu, renderer, style, id, handheld)?;
@@ -346,11 +385,13 @@ impl CastRegistry {
 
         let slime_mesh = renderer.upload_mesh(gpu, &build_slime_mesh(handheld), "cast_slime")?;
         let drone_mesh = renderer.upload_mesh(gpu, &build_drone_mesh(handheld), "cast_drone")?;
+        let plate_mesh = renderer.upload_mesh(gpu, &build_plate_mesh(handheld), "cast_plate")?;
         let loot_gem_mesh = renderer.upload_mesh(gpu, &build_loot_gem_mesh(), "cast_loot_gem")?;
         let loot_beam_mesh = renderer.upload_mesh(gpu, &build_pillar_beam_mesh(), "cast_loot_beam")?;
         let orb_mesh = renderer.upload_mesh(gpu, &build_projectile_orb_mesh(handheld), "cast_orb")?;
         let beam_mesh = renderer.upload_mesh(gpu, &build_unit_beam_mesh(), "cast_beam")?;
         let ring_mesh = renderer.upload_mesh(gpu, &build_unit_ring_mesh(if handheld { 20 } else { 28 }), "cast_ring")?;
+        let tile_mesh = renderer.upload_mesh(gpu, &build_unit_tile_mesh(), "cast_tile")?;
         let contact_mesh = renderer.upload_mesh(gpu, &build_contact_disc(1.0), "cast_contact")?;
 
         Ok(Self {
@@ -358,11 +399,13 @@ impl CastRegistry {
             weapons,
             slime_mesh,
             drone_mesh,
+            plate_mesh,
             loot_gem_mesh,
             loot_beam_mesh,
             orb_mesh,
             beam_mesh,
             ring_mesh,
+            tile_mesh,
             contact_mesh,
         })
     }

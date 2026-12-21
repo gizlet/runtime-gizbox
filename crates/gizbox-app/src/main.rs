@@ -247,19 +247,21 @@ fn cmd_init(args: &[String]) -> Result<(), String> {
         match args[i].as_str() {
             "--template" | "-t" => {
                 i += 1;
-                template = args.get(i).ok_or("--template requires coop|arpg|shooter")?.clone();
+                template = args.get(i).ok_or("--template requires coop|arpg|shooter|tactics|sushi")?.clone();
             }
             a if a.starts_with('-') => return Err(format!("unrecognized init option {a:?}")),
             pos => out_dir = Some(PathBuf::from(pos)),
         }
         i += 1;
     }
-    let dir = out_dir.ok_or("usage: gizbox init <out_dir> [--template coop|arpg|shooter]")?;
+    let dir = out_dir.ok_or("usage: gizbox init <out_dir> [--template coop|arpg|shooter|tactics|sushi]")?;
     fs::create_dir_all(dir.join("scenes")).map_err(|e| format!("mkdir scenes: {e}"))?;
     fs::create_dir_all(dir.join("scripts")).map_err(|e| format!("mkdir scripts: {e}"))?;
     let (preset, input_mode, lighting, bgm, hero) = match template.as_str() {
         "coop" => ("coop_temple", "coop", "temple", "coop", "spark_red"),
         "shooter" => ("neon_arena", "twin_stick", "neon", "neon", "gunner"),
+        "tactics" => ("tactics_grid", "single", "tactics", "tactics", "knight"),
+        "sushi" | "overeaten" => ("sushi_room", "single", "sushi", "sushi", "rogue"),
         _ => ("dungeon_crypt", "single", "dungeon", "dungeon", "knight"),
     };
     let game_json = format!(
@@ -377,7 +379,7 @@ mod tests {
     #[test]
     fn validates_all_scripted_cross_genre_demos() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
-        for demo in ["twin-sparks", "ember-dungeon", "neon-breach"] {
+        for demo in ["twin-sparks", "ember-dungeon", "neon-breach", "ember-tactics", "overeaten-gbx"] {
             let dir = root.join(demo);
             let pkg = GbxPackage::open(&dir).unwrap_or_else(|e| panic!("open {demo}: {e}"));
             assert_eq!(pkg.manifest().mode.as_deref(), Some("scripted"));
