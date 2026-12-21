@@ -1,0 +1,16 @@
+{
+  "id": "io.gizlet.neon-breach",
+  "name": "Neon Breach Shooter",
+  "name_zh": "霓虹突围 · 双摇杆枪战",
+  "version": "0.3.0",
+  "entry_script": "scripts/main.lua",
+  "initial_scene": "scenes/arena.json",
+  "window_title": "霓虹突围 · Neon Breach (gizbox Twin-Stick)",
+  "target_fps": 60,
+  "mode": "scripted",
+  "input_mode": "twin_stick",
+  "lighting": "neon",
+  "bgm": "neon",
+  "camera_distance": 26.0,
+  "camera_pitch_deg": 58.0
+}

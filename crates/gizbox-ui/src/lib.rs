@@ -98,6 +98,23 @@ pub struct TradeSpec {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct SkillSlotHud {
+    pub key: String,
+    pub label: String,
+    /// `0.0` = ready, `1.0` = just triggered / cooling down.
+    #[serde(default)]
+    pub cd_ratio: f32,
+    #[serde(default)]
+    pub active: bool,
+    #[serde(default = "default_skill_color")]
+    pub color: [f32; 3],
+}
+
+fn default_skill_color() -> [f32; 3] {
+    [0.95, 0.78, 0.34]
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct HudStats {
     pub title: String,
     pub scene_label: String,
@@ -109,6 +126,41 @@ pub struct HudStats {
     pub time_label: String,
     pub quest_line: String,
     pub prompt_hint: String,
+    /// Optional custom top-left status text (replaces default `¥ 木 果 ★` for ARPG / Shooter / Co-op games).
+    #[serde(default)]
+    pub custom_left: Option<String>,
+    /// Optional primary hero HP bar.
+    #[serde(default)]
+    pub hp: Option<f32>,
+    #[serde(default)]
+    pub max_hp: Option<f32>,
+    /// Optional secondary bar (MP / Shield / Ammo).
+    #[serde(default)]
+    pub mp: Option<f32>,
+    #[serde(default)]
+    pub max_mp: Option<f32>,
+    /// Optional Player 1 / Player 2 labels & P2 HP bar for Co-op games.
+    #[serde(default)]
+    pub p1_label: Option<String>,
+    #[serde(default)]
+    pub p2_label: Option<String>,
+    #[serde(default)]
+    pub hp2: Option<f32>,
+    #[serde(default)]
+    pub max_hp2: Option<f32>,
+    /// Optional centered Boss HP bar.
+    #[serde(default)]
+    pub boss_name: Option<String>,
+    #[serde(default)]
+    pub boss_hp: Option<f32>,
+    #[serde(default)]
+    pub boss_max_hp: Option<f32>,
+    /// Optional gamepad skill/weapon slots rendered above the bottom prompt bar.
+    #[serde(default)]
+    pub skills: Vec<SkillSlotHud>,
+    /// Optional dramatic centered stage/wave/victory banner.
+    #[serde(default)]
+    pub banner: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -200,6 +252,7 @@ impl UiSystem {
                 time_label: "晴午".into(),
                 quest_line: "探索海湾 · 与商人交易".into(),
                 prompt_hint: "[A] 交互  [X] 建造/背包  [Y] 切时辰  [Start] 菜单".into(),
+                ..Default::default()
             },
             minimap_dots: Vec::new(),
             world_badges: Vec::new(),
@@ -517,16 +570,65 @@ impl UiSystem {
         // 3. Top coastal-glass status HUD bar
         let pad = if compact { 8.0 } else { 14.0 };
         let bar_h = if compact { 32.0 } else { 38.0 };
-        let left_w = if compact { 338.0 } else { 440.0 };
-        hud.glass_panel(pad, pad, left_w, bar_h);
-        let rep_stars: String = (0..self.hud.max_reputation.max(1))
-            .map(|i| if i < self.hud.reputation { '★' } else { '☆' })
-            .collect();
-        let line = format!(
-            "{}  ¥{}  木{}  果{}  {}",
-            self.hud.scene_label, self.hud.coins, self.hud.wood, self.hud.berries, rep_stars
-        );
-        hud.text(pad + 10.0, pad + (bar_h - font_md) * 0.5 - 1.0, font_md, &line, [0.97, 0.95, 0.88, 0.98]);
+        let has_vitals = self.hud.hp.is_some() || self.hud.hp2.is_some();
+        let left_h = if has_vitals {
+            if compact { 52.0 } else { 60.0 }
+        } else {
+            bar_h
+        };
+        let left_w = if compact { 356.0 } else { 460.0 };
+        hud.glass_panel(pad, pad, left_w, left_h);
+        if let Some(ref custom) = self.hud.custom_left {
+            hud.text(
+                pad + 10.0,
+                pad + if has_vitals { 5.0 } else { (bar_h - font_md) * 0.5 - 1.0 },
+                font_md,
+                custom,
+                [0.97, 0.95, 0.88, 0.98],
+            );
+        } else {
+            let rep_stars: String = (0..self.hud.max_reputation.max(1))
+                .map(|i| if i < self.hud.reputation { '★' } else { '☆' })
+                .collect();
+            let line = format!(
+                "{}  ¥{}  木{}  果{}  {}",
+                self.hud.scene_label, self.hud.coins, self.hud.wood, self.hud.berries, rep_stars
+            );
+            hud.text(pad + 10.0, pad + (bar_h - font_md) * 0.5 - 1.0, font_md, &line, [0.97, 0.95, 0.88, 0.98]);
+        }
+
+        // Optional Combat / Co-op HP & Energy bars inside the top-left HUD panel
+        if has_vitals {
+            let vy = pad + if compact { 28.0 } else { 33.0 };
+            let vh = if compact { 15.0 } else { 18.0 };
+            if let (Some(hp), Some(mhp)) = (self.hud.hp, self.hud.max_hp) {
+                let has_second = self.hud.hp2.is_some() || self.hud.mp.is_some();
+                let bw = if has_second { (left_w - 30.0) * 0.5 } else { left_w - 20.0 };
+                let ratio = (hp / mhp.max(1.0)).clamp(0.0, 1.0);
+                let fill = if self.hud.hp2.is_some() {
+                    [0.95, 0.36, 0.22, 0.95] // Co-op P1 warm ember
+                } else {
+                    [0.88, 0.22, 0.24, 0.95] // Combat crimson HP
+                };
+                hud.progress_bar(pad + 10.0, vy, bw, vh, ratio, fill, [0.10, 0.12, 0.15, 0.90], [0.92, 0.84, 0.62, 0.50]);
+                let lbl = self.hud.p1_label.clone().unwrap_or_else(|| format!("HP {:.0}/{:.0}", hp.max(0.0), mhp));
+                hud.text(pad + 16.0, vy + 1.0, font_sm, &lbl, [1.0, 0.98, 0.95, 0.98]);
+
+                if let (Some(hp2), Some(mhp2)) = (self.hud.hp2, self.hud.max_hp2) {
+                    let r2 = (hp2 / mhp2.max(1.0)).clamp(0.0, 1.0);
+                    let x2 = pad + 20.0 + bw;
+                    hud.progress_bar(x2, vy, bw, vh, r2, [0.18, 0.78, 0.96, 0.95], [0.10, 0.12, 0.15, 0.90], [0.92, 0.84, 0.62, 0.50]);
+                    let lbl2 = self.hud.p2_label.clone().unwrap_or_else(|| format!("P2 {:.0}/{:.0}", hp2.max(0.0), mhp2));
+                    hud.text(x2 + 6.0, vy + 1.0, font_sm, &lbl2, [1.0, 0.98, 0.95, 0.98]);
+                } else if let (Some(mp), Some(mmp)) = (self.hud.mp, self.hud.max_mp) {
+                    let r2 = (mp / mmp.max(1.0)).clamp(0.0, 1.0);
+                    let x2 = pad + 20.0 + bw;
+                    hud.progress_bar(x2, vy, bw, vh, r2, [0.22, 0.68, 0.98, 0.95], [0.10, 0.12, 0.15, 0.90], [0.92, 0.84, 0.62, 0.50]);
+                    let lbl2 = format!("MP {:.0}/{:.0}", mp.max(0.0), mmp);
+                    hud.text(x2 + 6.0, vy + 1.0, font_sm, &lbl2, [1.0, 0.98, 0.95, 0.98]);
+                }
+            }
+        }
 
         // Top-right time + FPS telemetry badge
         let right_w = if compact { 164.0 } else { 220.0 };
@@ -544,8 +646,104 @@ impl UiSystem {
             [0.86, 0.94, 0.90, 0.95],
         );
 
-        // 4. Corner radar minimap (bottom-right above prompt bar, never colliding with top toast or lagoon!)
+        // Optional Boss Health Bar (centered below top bar)
+        if !self.is_modal_open() {
+            if let (Some(ref bname), Some(bhp), Some(bmhp)) =
+                (&self.hud.boss_name, self.hud.boss_hp, self.hud.boss_max_hp)
+            {
+                if bmhp > 0.0 && bhp > 0.0 {
+                    let bw = if compact { 320.0 } else { 420.0 };
+                    let bh = if compact { 34.0 } else { 40.0 };
+                    let bx = (w - bw) * 0.5;
+                    let by = pad + left_h + 6.0;
+                    hud.bordered_panel(bx, by, bw, bh, [0.08, 0.03, 0.05, 0.88], [0.96, 0.48, 0.20, 0.85], 1.5);
+                    hud.text_centered(w * 0.5, by + 3.0, font_sm, bname, [1.0, 0.88, 0.62, 1.0]);
+                    hud.progress_bar(
+                        bx + 10.0,
+                        by + bh - 12.0,
+                        bw - 20.0,
+                        8.0,
+                        (bhp / bmhp).clamp(0.0, 1.0),
+                        [0.98, 0.34, 0.16, 0.98],
+                        [0.18, 0.08, 0.08, 0.92],
+                        [0.95, 0.76, 0.44, 0.65],
+                    );
+                }
+            }
+        }
+
+        // Optional Skill / Weapon Hotbar Slots (bottom-center above prompt bar, dynamically sized to fit text!)
         let bh_prompt = if compact { 26.0 } else { 30.0 };
+        if !self.is_modal_open() && !self.hud.skills.is_empty() {
+            let slot_h = if compact { 28.0 } else { 34.0 };
+            let gap = 6.0;
+            let slots: Vec<(String, f32, &SkillSlotHud)> = self
+                .hud
+                .skills
+                .iter()
+                .take(4)
+                .map(|sk| {
+                    let txt = format!("[{}] {}", sk.key, sk.label);
+                    let sw = (hud.measure(&txt, font_sm) + 16.0).max(if compact { 78.0 } else { 96.0 });
+                    (txt, sw, sk)
+                })
+                .collect();
+            let total_w: f32 =
+                slots.iter().map(|(_, sw, _)| *sw).sum::<f32>() + (slots.len().saturating_sub(1)) as f32 * gap;
+            let right_limit = if self.show_minimap {
+                w - (if compact { 72.0 } else { 98.0 }) - pad * 2.2
+            } else {
+                w - pad
+            };
+            let mut sx = ((w - total_w) * 0.5).min(right_limit - total_w).max(pad);
+            let sy = h - bh_prompt - slot_h - pad * 1.4;
+            for (txt, slot_w, sk) in slots {
+                let bg = if sk.active {
+                    [0.10, 0.24, 0.26, 0.92]
+                } else {
+                    [0.035, 0.09, 0.12, 0.84]
+                };
+                let border = if sk.active {
+                    [sk.color[0], sk.color[1], sk.color[2], 0.98]
+                } else {
+                    [0.78, 0.72, 0.56, 0.48]
+                };
+                hud.bordered_panel(sx, sy, slot_w, slot_h, bg, border, if sk.active { 2.0 } else { 1.2 });
+                if sk.cd_ratio > 0.01 {
+                    let cd_w = (slot_w - 4.0) * sk.cd_ratio.clamp(0.0, 1.0);
+                    hud.rect(sx + 2.0, sy + slot_h - 5.0, cd_w, 3.0, [sk.color[0], sk.color[1], sk.color[2], 0.92]);
+                }
+                let tc = if sk.cd_ratio > 0.01 {
+                    [0.65, 0.68, 0.72, 0.90]
+                } else {
+                    [0.98, 0.96, 0.88, 0.98]
+                };
+                hud.text_centered(sx + slot_w * 0.5, sy + (slot_h - font_sm) * 0.5 - 1.0, font_sm, &txt, tc);
+                sx += slot_w + gap;
+            }
+        }
+
+        // Optional Stage / Victory Banner
+        if !self.is_modal_open() {
+            if let Some(ref btxt) = self.hud.banner {
+                if !btxt.is_empty() {
+                    let bw = (hud.measure(btxt, font_lg) + 48.0).clamp(240.0, w - 40.0);
+                    let bh = if compact { 44.0 } else { 52.0 };
+                    hud.bordered_panel(
+                        (w - bw) * 0.5,
+                        h * 0.34,
+                        bw,
+                        bh,
+                        [0.04, 0.11, 0.14, 0.92],
+                        [0.98, 0.84, 0.42, 0.96],
+                        2.0,
+                    );
+                    hud.text_centered(w * 0.5, h * 0.34 + (bh - font_lg) * 0.5 - 1.0, font_lg, btxt, [1.0, 0.95, 0.74, 1.0]);
+                }
+            }
+        }
+
+        // 4. Corner radar minimap (bottom-right above prompt bar, never colliding with top toast or lagoon!)
         if self.show_minimap && !self.is_modal_open() {
             let map_sz = if compact { 72.0 } else { 98.0 };
             let mx = w - map_sz - pad;
@@ -585,7 +783,7 @@ impl UiSystem {
                 let tw = (hud.measure(msg, font_sm) + 24.0).min(w - 24.0);
                 let th = font_sm + 14.0;
                 let tx = (w - tw) * 0.5;
-                let ty = pad + bar_h + 8.0;
+                let ty = pad + left_h + 6.0;
                 hud.bordered_panel(
                     tx,
                     ty,

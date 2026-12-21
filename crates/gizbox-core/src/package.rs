@@ -24,6 +24,22 @@ pub struct GameManifest {
     pub window_title: String,
     #[serde(default = "default_preferred_fps")]
     pub target_fps: u32,
+    /// Runtime mode: `"adventure"` (legacy default, e.g. Little Hunter) or `"scripted"`
+    /// (100% Lua-driven generic mode for ARPG, Twin-Stick Shooter, Co-op Puzzle, etc.).
+    #[serde(default)]
+    pub mode: Option<String>,
+    /// Input routing mode: `"single"`, `"twin_stick"`, or `"coop"` (dual gamepad + single-handheld dual-stick).
+    #[serde(default)]
+    pub input_mode: Option<String>,
+    /// Default lighting palette: `"tropical"`, `"dungeon"`, `"neon"`, or `"temple"`.
+    #[serde(default)]
+    pub lighting: Option<String>,
+    #[serde(default)]
+    pub camera_distance: Option<f32>,
+    #[serde(default)]
+    pub camera_pitch_deg: Option<f32>,
+    #[serde(default)]
+    pub bgm: Option<String>,
 }
 
 fn default_version() -> String {
@@ -50,6 +66,12 @@ impl Default for GameManifest {
             initial_scene: None,
             window_title: default_window_title(),
             target_fps: default_preferred_fps(),
+            mode: None,
+            input_mode: None,
+            lighting: None,
+            camera_distance: None,
+            camera_pitch_deg: None,
+            bgm: None,
         }
     }
 }

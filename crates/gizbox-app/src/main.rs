@@ -7,12 +7,15 @@
 
 mod prefabs;
 mod runtime;
+mod scripted;
 
 use gizbox::core::GbxPackage;
 use gizbox::render::QualityProfile;
+use gizbox::BUILTIN_CAST;
 use gizbox_pack::{pack_game_dir, CookProfile, PackOptions};
 use runtime::{run_game, RunOptions};
 use std::env;
+use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -23,6 +26,8 @@ USAGE:
   gizbox run [OPTIONS] <game.gbx | game_dir>
   gizbox pack [--profile handheld|desktop] [--etc2] <game_dir> -o <out.gbx>
   gizbox inspect <game.gbx | game_dir>
+  gizbox cast
+  gizbox init <out_dir> [--template coop|arpg|shooter]
   gizbox --version | --help
 
 RUN OPTIONS:
@@ -48,6 +53,8 @@ fn main() -> ExitCode {
         "run" => cmd_run(&args[1..]),
         "pack" => cmd_pack(&args[1..]),
         "inspect" => cmd_inspect(&args[1..]),
+        "cast" => cmd_cast(),
+        "init" => cmd_init(&args[1..]),
         // Convenience: `gizbox path/to/game.gbx` implies `gizbox run`
         _ => cmd_run(&args),
     };
@@ -220,6 +227,106 @@ fn cmd_inspect(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+fn cmd_cast() -> Result<(), String> {
+    println!("Built-in Gizbox Character Cast ({} reusable 3D actors):", BUILTIN_CAST.len());
+    println!("{:<12} {:<18} {:<16} {:<14} {}", "ID", "Name (ZH)", "Name (EN)", "Default Weapon", "Role");
+    println!("{}", "-".repeat(82));
+    for c in BUILTIN_CAST {
+        println!("{:<12} {:<18} {:<16} {:<14} {}", c.id, c.name_zh, c.name_en, c.default_weapon, c.role);
+    }
+    println!("\nSwappable hand weapons: none, axe, staff, sword, greatsword, blaster, shotgun, laser, wrench");
+    println!("Terrain presets:        island_cove, interior, flat_meadow, dungeon_crypt, neon_arena, coop_temple");
+    Ok(())
+}
+
+fn cmd_init(args: &[String]) -> Result<(), String> {
+    let mut out_dir: Option<PathBuf> = None;
+    let mut template = "arpg".to_string();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--template" | "-t" => {
+                i += 1;
+                template = args.get(i).ok_or("--template requires coop|arpg|shooter")?.clone();
+            }
+            a if a.starts_with('-') => return Err(format!("unrecognized init option {a:?}")),
+            pos => out_dir = Some(PathBuf::from(pos)),
+        }
+        i += 1;
+    }
+    let dir = out_dir.ok_or("usage: gizbox init <out_dir> [--template coop|arpg|shooter]")?;
+    fs::create_dir_all(dir.join("scenes")).map_err(|e| format!("mkdir scenes: {e}"))?;
+    fs::create_dir_all(dir.join("scripts")).map_err(|e| format!("mkdir scripts: {e}"))?;
+    let (preset, input_mode, lighting, bgm, hero) = match template.as_str() {
+        "coop" => ("coop_temple", "coop", "temple", "coop", "spark_red"),
+        "shooter" => ("neon_arena", "twin_stick", "neon", "neon", "gunner"),
+        _ => ("dungeon_crypt", "single", "dungeon", "dungeon", "knight"),
+    };
+    let game_json = format!(
+        r#"{{
+  "id": "dev.creator.my-gizbox-game",
+  "name": "My Gizbox Game",
+  "name_zh": "我的 Gizbox 作品",
+  "version": "0.1.0",
+  "entry_script": "scripts/main.lua",
+  "initial_scene": "scenes/main.json",
+  "window_title": "My Gizbox Game",
+  "mode": "scripted",
+  "input_mode": "{input_mode}",
+  "lighting": "{lighting}",
+  "bgm": "{bgm}",
+  "camera_distance": 26.0,
+  "camera_pitch_deg": 56.0
+}}
+"#
+    );
+    let scene_json = format!(
+        r#"{{
+  "name": "Starter Arena",
+  "terrain_preset": "{preset}",
+  "chunk_size": 32.0,
+  "player_spawn": [0.0, 2.0],
+  "props": [
+    {{ "prefab": "torch_sconce", "x": -5.0, "z": -4.0, "collider_radius": 0.45 }},
+    {{ "prefab": "torch_sconce", "x": 5.0, "z": -4.0, "collider_radius": 0.45 }}
+  ]
+}}
+"#
+    );
+    let lua_src = format!(
+        r#"-- Starter Gizbox v0.3 Lua 5.4 script (template: {template})
+local hero = nil
+
+function on_init()
+    hero = gbx.actor.spawn({{ model = "{hero}", team = "player", x = 0, z = 2, hp = 100, max_hp = 100 }})
+    gbx.ui.toast("欢迎来到你的 Gizbox 3D 游戏！", 2.5)
+end
+
+function on_update(dt)
+    local p1 = gbx.input.player(1)
+    gbx.actor.move(hero, p1.move_x * 6.0, -p1.move_y * 6.0, dt, true)
+    local h = gbx.actor.get(hero)
+    if h then
+        gbx.camera.set(h.x, 0.7, h.z, 26.0, 56.0, 0.0)
+        gbx.ui.set_hud({{
+            custom_left = "我的 Gizbox 作品",
+            hp = h.hp, max_hp = h.max_hp,
+            time_label = "试玩",
+            prompt_hint = "[左摇杆/WASD] 移动  [A] 行动  [Start] 菜单"
+        }})
+    end
+end
+"#
+    );
+    fs::write(dir.join("game.json"), game_json).map_err(|e| format!("write game.json: {e}"))?;
+    fs::write(dir.join("scenes/main.json"), scene_json).map_err(|e| format!("write scene: {e}"))?;
+    fs::write(dir.join("scripts/main.lua"), lua_src).map_err(|e| format!("write main.lua: {e}"))?;
+    println!("Initialized Gizbox v0.3 project ({template}) at {}", dir.display());
+    println!("  Run:  gizbox run {}", dir.display());
+    println!("  Pack: gizbox pack {} -o game.gbx", dir.display());
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use gizbox::core::GbxPackage;
@@ -265,5 +372,32 @@ mod tests {
         rt.call_menu_button().unwrap();
         assert!(!rt.drain_commands().is_empty());
         let _ = std::fs::remove_dir_all(&save_dir);
+    }
+
+    #[test]
+    fn validates_all_scripted_cross_genre_demos() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        for demo in ["twin-sparks", "ember-dungeon", "neon-breach"] {
+            let dir = root.join(demo);
+            let pkg = GbxPackage::open(&dir).unwrap_or_else(|e| panic!("open {demo}: {e}"));
+            assert_eq!(pkg.manifest().mode.as_deref(), Some("scripted"));
+            let scene_rel = pkg.manifest().initial_scene.as_deref().unwrap();
+            let spec: WorldSpec = serde_json::from_str(&pkg.read_text(scene_rel).unwrap())
+                .unwrap_or_else(|e| panic!("parse scene {demo}: {e}"));
+            assert!(!spec.props.is_empty(), "{demo} should define scene props");
+
+            let save_dir = std::env::temp_dir().join(format!("gizbox_demo_test_{demo}"));
+            let _ = std::fs::remove_dir_all(&save_dir);
+            let rt = ScriptRuntime::new(SaveStore::new(&save_dir)).unwrap();
+            let lua_src = pkg.read_text(&pkg.manifest().entry_script).unwrap();
+            rt.load_script("scripts/main.lua", &lua_src).unwrap();
+            rt.call_init().unwrap();
+            let init_cmds = rt.drain_commands();
+            assert!(!init_cmds.is_empty(), "{demo} on_init must spawn actors / HUD");
+            rt.call_update(1.0 / 30.0).unwrap();
+            let upd_cmds = rt.drain_commands();
+            assert!(!upd_cmds.is_empty(), "{demo} on_update must drive camera/HUD");
+            let _ = std::fs::remove_dir_all(&save_dir);
+        }
     }
 }

@@ -10,6 +10,18 @@ use gizbox_render::{DrawItem, GizboxRenderer, GpuMesh, MaterialKind};
 
 use crate::meshes::{add_beam, add_box, add_ellipsoid, add_tapered_tube, build_contact_disc};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HatStyle {
+    Explorer,
+    WideStraw,
+    KnightHelm,
+    WizardHat,
+    VisorHelm,
+    AviatorCap,
+    Beret,
+    Skull,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct HumanoidStyle {
     pub tunic: [f32; 3],
@@ -18,8 +30,12 @@ pub struct HumanoidStyle {
     pub skin: [f32; 3],
     pub pack: [f32; 3],
     pub boots: [f32; 3],
+    pub scarf: [f32; 3],
+    pub hat_style: HatStyle,
     pub wide_straw_hat: bool,
     pub carry_staff: bool,
+    pub cape_color: Option<[f32; 3]>,
+    pub accent_glow: Option<[f32; 3]>,
 }
 
 impl HumanoidStyle {
@@ -32,8 +48,12 @@ impl HumanoidStyle {
             skin: [0.85, 0.67, 0.53],
             pack: [0.46, 0.30, 0.17],
             boots: [0.29, 0.19, 0.12],
+            scarf: [0.76, 0.32, 0.21],
+            hat_style: HatStyle::Explorer,
             wide_straw_hat: false,
             carry_staff: false,
+            cape_color: None,
+            accent_glow: None,
         }
     }
 
@@ -46,8 +66,138 @@ impl HumanoidStyle {
             skin: [0.82, 0.63, 0.48],
             pack: [0.42, 0.27, 0.15],
             boots: [0.26, 0.18, 0.12],
+            scarf: [0.68, 0.28, 0.18],
+            hat_style: HatStyle::WideStraw,
             wide_straw_hat: true,
             carry_staff: true,
+            cape_color: None,
+            accent_glow: None,
+        }
+    }
+
+    /// Co-op Hero A — Spark Blaze (星火 · 焰红): vermilion adventurer jacket, cream scarf, aviator cap, warm ember pack.
+    pub fn spark_red() -> Self {
+        Self {
+            tunic: [0.88, 0.30, 0.20],
+            trousers: [0.26, 0.28, 0.34],
+            hat: [0.82, 0.24, 0.16],
+            skin: [0.88, 0.70, 0.56],
+            pack: [0.96, 0.64, 0.20],
+            boots: [0.28, 0.18, 0.14],
+            scarf: [0.98, 0.88, 0.56],
+            hat_style: HatStyle::AviatorCap,
+            wide_straw_hat: false,
+            carry_staff: false,
+            cape_color: None,
+            accent_glow: Some([1.0, 0.56, 0.18]),
+        }
+    }
+
+    /// Co-op Hero B — Spark Volt (星火 · 蔚蓝): cobalt-teal coat, gold trim, sleek beret, glowing cyan pack.
+    pub fn spark_cyan() -> Self {
+        Self {
+            tunic: [0.16, 0.62, 0.84],
+            trousers: [0.20, 0.26, 0.36],
+            hat: [0.14, 0.50, 0.76],
+            skin: [0.87, 0.69, 0.55],
+            pack: [0.24, 0.90, 0.96],
+            boots: [0.18, 0.22, 0.30],
+            scarf: [0.96, 0.82, 0.34],
+            hat_style: HatStyle::Beret,
+            wide_straw_hat: false,
+            carry_staff: false,
+            cape_color: None,
+            accent_glow: Some([0.24, 0.92, 1.0]),
+        }
+    }
+
+    /// Dungeon ARPG Hero — Ember Knight (余烬骑士): steel cuirass, crimson cape, crested knight helm.
+    pub fn knight() -> Self {
+        Self {
+            tunic: [0.58, 0.64, 0.72],
+            trousers: [0.34, 0.38, 0.44],
+            hat: [0.66, 0.71, 0.78],
+            skin: [0.82, 0.65, 0.52],
+            pack: [0.40, 0.44, 0.50],
+            boots: [0.24, 0.26, 0.30],
+            scarf: [0.84, 0.20, 0.18],
+            hat_style: HatStyle::KnightHelm,
+            wide_straw_hat: false,
+            carry_staff: false,
+            cape_color: Some([0.78, 0.16, 0.16]),
+            accent_glow: Some([1.0, 0.74, 0.26]),
+        }
+    }
+
+    /// Dungeon ARPG Hero — Starlight Mage (星辉法师): royal indigo robe, gold rune trim, pointed wizard hat.
+    pub fn mage() -> Self {
+        Self {
+            tunic: [0.24, 0.26, 0.64],
+            trousers: [0.18, 0.18, 0.44],
+            hat: [0.22, 0.22, 0.58],
+            skin: [0.88, 0.72, 0.58],
+            pack: [0.38, 0.28, 0.56],
+            boots: [0.24, 0.18, 0.28],
+            scarf: [0.96, 0.80, 0.30],
+            hat_style: HatStyle::WizardHat,
+            wide_straw_hat: false,
+            carry_staff: true,
+            cape_color: Some([0.30, 0.24, 0.72]),
+            accent_glow: Some([0.40, 0.86, 1.0]),
+        }
+    }
+
+    /// Top-Down Shooter Hero — Neon Gunner (霓虹特工): tactical charcoal armor, neon-cyan visor helm.
+    pub fn gunner() -> Self {
+        Self {
+            tunic: [0.24, 0.28, 0.34],
+            trousers: [0.18, 0.20, 0.25],
+            hat: [0.22, 0.25, 0.32],
+            skin: [0.84, 0.66, 0.52],
+            pack: [0.20, 0.24, 0.30],
+            boots: [0.15, 0.17, 0.22],
+            scarf: [0.16, 0.94, 0.96],
+            hat_style: HatStyle::VisorHelm,
+            wide_straw_hat: false,
+            carry_staff: false,
+            cape_color: None,
+            accent_glow: Some([0.16, 0.94, 1.0]),
+        }
+    }
+
+    /// Classic Dungeon Enemy — Bone Warrior (骸骨战士): ivory skull & ribs, tattered slate mantle.
+    pub fn skeleton() -> Self {
+        Self {
+            tunic: [0.76, 0.74, 0.66],
+            trousers: [0.34, 0.32, 0.36],
+            hat: [0.84, 0.82, 0.74],
+            skin: [0.86, 0.84, 0.76],
+            pack: [0.24, 0.22, 0.28],
+            boots: [0.24, 0.22, 0.22],
+            scarf: [0.46, 0.18, 0.26],
+            hat_style: HatStyle::Skull,
+            wide_straw_hat: false,
+            carry_staff: false,
+            cape_color: Some([0.28, 0.22, 0.32]),
+            accent_glow: Some([1.0, 0.42, 0.18]),
+        }
+    }
+
+    /// Boss Guardian — Obsidian Golem (黑曜石巨像): heavy volcanic stone armor with glowing magma core.
+    pub fn boss_golem() -> Self {
+        Self {
+            tunic: [0.22, 0.20, 0.26],
+            trousers: [0.18, 0.16, 0.22],
+            hat: [0.28, 0.24, 0.30],
+            skin: [0.30, 0.26, 0.30],
+            pack: [0.96, 0.44, 0.14],
+            boots: [0.16, 0.14, 0.18],
+            scarf: [1.0, 0.48, 0.14],
+            hat_style: HatStyle::KnightHelm,
+            wide_straw_hat: false,
+            carry_staff: false,
+            cape_color: Some([0.52, 0.14, 0.10]),
+            accent_glow: Some([1.0, 0.50, 0.12]),
         }
     }
 }
@@ -152,7 +302,7 @@ impl HumanoidRig {
             false,
             Mat4::scale(Vec3::new(1.0, 1.0, 0.72)),
         );
-        // Warm explorer terracotta neckerchief / scarf + leather belt satchel!
+        // Neck scarf / collar accent
         add_tapered_tube(
             &mut torso,
             0.44,
@@ -161,12 +311,18 @@ impl HumanoidRig {
             0.115,
             seg_mid,
             1,
-            [0.74, 0.30, 0.20],
-            [0.80, 0.34, 0.22],
+            [style.scarf[0] * 0.92, style.scarf[1] * 0.92, style.scarf[2] * 0.92],
+            style.scarf,
             false,
             true,
             Mat4::scale(Vec3::new(1.0, 1.0, 0.84)),
         );
+        if let Some(glow) = style.accent_glow {
+            add_box(&mut torso, Vec3::new(0.0, 0.28, 0.12), Vec3::new(0.11, 0.08, 0.05), glow);
+        }
+        if let Some(cape) = style.cape_color {
+            add_box(&mut torso, Vec3::new(0.0, 0.06, -0.17), Vec3::new(0.36, 0.68, 0.05), cape);
+        }
         if !handheld {
             add_ellipsoid(&mut torso, 0.055, 0.068, 0.042, 6, 8, style.pack, Mat4::translation(Vec3::new(-0.16, 0.01, 0.05)), |_| 1.0);
             add_ellipsoid(&mut torso, 0.025, 0.028, 0.022, 5, 8, [0.88, 0.72, 0.34], Mat4::translation(Vec3::new(0.0, 0.04, 0.115)), |_| 1.0);
@@ -176,92 +332,109 @@ impl HumanoidRig {
             add_ellipsoid(&mut torso, 0.085, 0.085, 0.08, stk_mid, seg_mid, style.tunic, Mat4::translation(Vec3::new(s * 0.195, 0.43, 0.0)), |_| 1.0);
         }
 
-        // 2. Sculpted weathered leather backpack + canvas bedroll strapped onto the same torso mesh!
-        add_ellipsoid(
-            &mut torso,
-            0.16,
-            0.22,
-            0.11,
-            stk_hi,
-            seg_hi,
-            style.pack,
-            Mat4::translation(Vec3::new(0.0, 0.27, -0.17)),
-            |_| 1.0,
-        );
-        add_ellipsoid(
-            &mut torso,
-            0.15,
-            0.07,
-            0.10,
-            stk_mid,
-            seg_mid,
-            [style.pack[0] * 1.15, style.pack[1] * 1.15, style.pack[2] * 1.12],
-            Mat4::translation(Vec3::new(0.0, 0.42, -0.16)),
-            |_| 1.0,
-        );
-        add_tapered_tube(
-            &mut torso,
-            -0.19,
-            0.19,
-            0.068,
-            0.068,
-            seg_mid,
-            1,
-            [0.64, 0.58, 0.45],
-            [0.64, 0.58, 0.45],
-            true,
-            true,
-            Mat4::translation(Vec3::new(0.0, 0.08, -0.20)).mul(Mat4::rotation_z(PI * 0.5)),
-        );
+        // 2. Sculpted backpack (omitted on caped heroes to keep silhouette clean!)
+        if style.cape_color.is_none() {
+            add_ellipsoid(
+                &mut torso,
+                0.16,
+                0.22,
+                0.11,
+                stk_hi,
+                seg_hi,
+                style.pack,
+                Mat4::translation(Vec3::new(0.0, 0.27, -0.17)),
+                |_| 1.0,
+            );
+            add_ellipsoid(
+                &mut torso,
+                0.15,
+                0.07,
+                0.10,
+                stk_mid,
+                seg_mid,
+                [style.pack[0] * 1.15, style.pack[1] * 1.15, style.pack[2] * 1.12],
+                Mat4::translation(Vec3::new(0.0, 0.42, -0.16)),
+                |_| 1.0,
+            );
+            add_tapered_tube(
+                &mut torso,
+                -0.19,
+                0.19,
+                0.068,
+                0.068,
+                seg_mid,
+                1,
+                [0.64, 0.58, 0.45],
+                [0.64, 0.58, 0.45],
+                true,
+                true,
+                Mat4::translation(Vec3::new(0.0, 0.08, -0.20)).mul(Mat4::rotation_z(PI * 0.5)),
+            );
+        }
 
-        // 3. Neck, sculpted realistic adult head, dark hair braid, and contoured wide-brim explorer/straw hat
+        // 3. Neck, sculpted realistic head, and distinct silhouette headgear per HatStyle
         let mut head = MeshData::new();
         add_tapered_tube(&mut head, 0.0, 0.10, 0.052, 0.048, seg_lo, 1, style.skin, style.skin, false, false, Mat4::IDENTITY);
         add_ellipsoid(&mut head, 0.095, 0.118, 0.105, stk_hi, seg_hi, style.skin, Mat4::translation(Vec3::new(0.0, 0.17, 0.01)), |_| 1.0);
-        add_ellipsoid(&mut head, 0.098, 0.095, 0.102, stk_mid, seg_mid, [0.24, 0.15, 0.09], Mat4::translation(Vec3::new(0.0, 0.20, -0.02)), |_| 1.0);
-        if !style.wide_straw_hat {
-            add_beam(&mut head, Vec3::new(0.0, 0.14, -0.09), Vec3::new(0.0, -0.06, -0.13), 0.032, [0.24, 0.15, 0.09]);
+        match style.hat_style {
+            HatStyle::Explorer | HatStyle::WideStraw => {
+                add_ellipsoid(&mut head, 0.098, 0.095, 0.102, stk_mid, seg_mid, [0.24, 0.15, 0.09], Mat4::translation(Vec3::new(0.0, 0.20, -0.02)), |_| 1.0);
+                if !style.wide_straw_hat {
+                    add_beam(&mut head, Vec3::new(0.0, 0.14, -0.09), Vec3::new(0.0, -0.06, -0.13), 0.032, [0.24, 0.15, 0.09]);
+                }
+                let brim_r = if style.wide_straw_hat { 0.265 } else { 0.225 };
+                add_tapered_tube(
+                    &mut head, 0.22, 0.255, brim_r, brim_r * 0.62, if handheld { 9 } else { 16 }, 1,
+                    [style.hat[0] * 0.90, style.hat[1] * 0.90, style.hat[2] * 0.88], style.hat,
+                    true, false, Mat4::translation(Vec3::new(0.0, 0.0, 0.005)).mul(Mat4::rotation_x(-0.06)),
+                );
+                add_tapered_tube(
+                    &mut head, 0.245, 0.285, 0.125, 0.122, if handheld { 8 } else { 14 }, 1,
+                    style.boots, style.boots, false, false, Mat4::IDENTITY,
+                );
+                add_ellipsoid(
+                    &mut head, 0.118, 0.095, 0.122, stk_mid, if handheld { 8 } else { 14 },
+                    [style.hat[0] * 1.06, style.hat[1] * 1.06, style.hat[2] * 1.04],
+                    Mat4::translation(Vec3::new(0.0, 0.30, 0.0)), |_| 1.0,
+                );
+            }
+            HatStyle::KnightHelm => {
+                add_ellipsoid(&mut head, 0.122, 0.138, 0.128, stk_hi, seg_hi, style.hat, Mat4::translation(Vec3::new(0.0, 0.19, 0.0)), |_| 1.0);
+                // Visor slit + crimson plume crest
+                add_box(&mut head, Vec3::new(0.0, 0.175, 0.118), Vec3::new(0.14, 0.036, 0.045), [0.10, 0.11, 0.15]);
+                add_box(&mut head, Vec3::new(0.0, 0.33, -0.02), Vec3::new(0.048, 0.13, 0.24), style.scarf);
+            }
+            HatStyle::WizardHat => {
+                let brim_r = 0.255;
+                add_tapered_tube(&mut head, 0.22, 0.255, brim_r, brim_r * 0.56, if handheld { 9 } else { 16 }, 1, style.hat, style.hat, true, false, Mat4::IDENTITY);
+                add_tapered_tube(&mut head, 0.24, 0.285, 0.128, 0.124, seg_mid, 1, style.scarf, style.scarf, false, false, Mat4::IDENTITY);
+                add_tapered_tube(&mut head, 0.27, 0.62, 0.124, 0.012, seg_mid, 2, style.hat, [style.hat[0] * 1.18, style.hat[1] * 1.18, style.hat[2] * 1.25], false, true, Mat4::rotation_x(-0.18));
+            }
+            HatStyle::VisorHelm => {
+                add_ellipsoid(&mut head, 0.118, 0.132, 0.125, stk_hi, seg_hi, style.hat, Mat4::translation(Vec3::new(0.0, 0.19, 0.0)), |_| 1.0);
+                let visor_c = style.accent_glow.unwrap_or([0.18, 0.96, 1.0]);
+                add_box(&mut head, Vec3::new(0.0, 0.185, 0.11), Vec3::new(0.18, 0.068, 0.06), visor_c);
+            }
+            HatStyle::AviatorCap => {
+                add_ellipsoid(&mut head, 0.112, 0.115, 0.115, stk_mid, seg_mid, style.hat, Mat4::translation(Vec3::new(0.0, 0.22, -0.01)), |_| 1.0);
+                // Twin aviator goggles on forehead
+                for &sx in &[-0.052f32, 0.052] {
+                    add_ellipsoid(&mut head, 0.044, 0.038, 0.036, 4, 6, style.scarf, Mat4::translation(Vec3::new(sx, 0.24, 0.105)), |_| 1.0);
+                }
+            }
+            HatStyle::Beret => {
+                add_ellipsoid(&mut head, 0.102, 0.095, 0.105, stk_mid, seg_mid, [0.20, 0.16, 0.14], Mat4::translation(Vec3::new(0.0, 0.20, -0.015)), |_| 1.0);
+                add_ellipsoid(&mut head, 0.165, 0.078, 0.155, stk_mid, seg_hi, style.hat, Mat4::translation(Vec3::new(0.03, 0.285, -0.01)).mul(Mat4::rotation_z(-0.20)), |_| 1.0);
+                add_ellipsoid(&mut head, 0.032, 0.032, 0.032, 3, 5, style.scarf, Mat4::translation(Vec3::new(0.03, 0.35, -0.01)), |_| 1.0);
+            }
+            HatStyle::Skull => {
+                // Dark glowing eye sockets + iron crown band
+                for &sx in &[-0.038f32, 0.038] {
+                    add_ellipsoid(&mut head, 0.026, 0.026, 0.025, 3, 5, style.accent_glow.unwrap_or([1.0, 0.42, 0.15]), Mat4::translation(Vec3::new(sx, 0.18, 0.096)), |_| 1.0);
+                }
+                add_tapered_tube(&mut head, 0.23, 0.27, 0.108, 0.112, seg_mid, 1, [0.32, 0.30, 0.36], [0.32, 0.30, 0.36], false, true, Mat4::IDENTITY);
+            }
         }
-        let brim_r = if style.wide_straw_hat { 0.265 } else { 0.225 };
-        add_tapered_tube(
-            &mut head,
-            0.22,
-            0.255,
-            brim_r,
-            brim_r * 0.62,
-            if handheld { 9 } else { 16 },
-            1,
-            [style.hat[0] * 0.90, style.hat[1] * 0.90, style.hat[2] * 0.88],
-            style.hat,
-            true,
-            false,
-            Mat4::translation(Vec3::new(0.0, 0.0, 0.005)).mul(Mat4::rotation_x(-0.06)),
-        );
-        add_tapered_tube(
-            &mut head,
-            0.245,
-            0.285,
-            0.125,
-            0.122,
-            if handheld { 8 } else { 14 },
-            1,
-            style.boots,
-            style.boots,
-            false,
-            false,
-            Mat4::IDENTITY,
-        );
-        add_ellipsoid(
-            &mut head,
-            0.118,
-            0.095,
-            0.122,
-            stk_mid,
-            if handheld { 8 } else { 14 },
-            [style.hat[0] * 1.06, style.hat[1] * 1.06, style.hat[2] * 1.04],
-            Mat4::translation(Vec3::new(0.0, 0.30, 0.0)),
-            |_| 1.0,
-        );
 
         // 4. Upper arm (pivot at shoulder y=0, extends down to -0.27)
         let mut upper_arm = MeshData::new();
@@ -432,9 +605,69 @@ impl HumanoidRig {
     /// Emit all articulated 3D limb draw calls with exact analytic foot-to-terrain planting
     /// and terrain-conforming soft Gaussian sole & body contact shadows!
     pub fn emit(&self, pose: &HumanoidPose, terrain: &Heightfield, out: &mut Vec<DrawItem>) {
+        self.emit_styled(
+            pose,
+            terrain,
+            Some(self.tool),
+            false,
+            [1.0, 1.0, 1.0, 1.0],
+            [0.0; 3],
+            0.0,
+            false,
+            out,
+        );
+    }
+
+    /// Flexible multi-genre emitter supporting swappable hand weapons, aim/gun posture,
+    /// hit-flash emissive tinting, and ultra-fast 2-draw LOD for swarms of 20+ enemies on V30!
+    #[allow(clippy::too_many_arguments)]
+    pub fn emit_styled(
+        &self,
+        pose: &HumanoidPose,
+        terrain: &Heightfield,
+        weapon_override: Option<GpuMesh>,
+        aim_gun_pose: bool,
+        tint: [f32; 4],
+        emissive: [f32; 3],
+        emissive_strength: f32,
+        fast_lod: bool,
+        out: &mut Vec<DrawItem>,
+    ) {
         let s = pose.scale;
         let sb = pose.speed_blend.clamp(0.0, 1.0);
         let phase = pose.walk_phase;
+
+        if fast_lod {
+            // Fast 2-draw mob LOD: contact shadow + animated bouncing/tilting body (keeps 20+ enemies at 30 FPS on V30!)
+            let gy = terrain.height_at(pose.pos.x, pose.pos.z);
+            let on_deck = pose.pos.y > gy + 0.06;
+            let base_y = if on_deck { pose.pos.y } else { gy };
+            let bob = (phase.sin().abs() * 0.075 * sb) * s;
+            let sway = phase.sin() * 0.09 * sb;
+            let lunge = (pose.chop_t * PI).sin() * 0.28;
+            out.push(Self::ground_decal_draw(
+                self.contact,
+                self.soft_shadow_tex,
+                terrain,
+                pose.pos.x,
+                pose.pos.z,
+                if on_deck { pose.pos.y } else { -100.0 },
+                0.58 * s,
+                0.52,
+            ));
+            let model = Mat4::translation(Vec3::new(pose.pos.x, base_y - 0.025 * s + bob, pose.pos.z))
+                .mul(Mat4::rotation_y(pose.yaw))
+                .mul(Mat4::rotation_z(sway))
+                .mul(Mat4::rotation_x(lunge))
+                .mul(Mat4::scale(Vec3::new(s, s, s)));
+            let mut d = DrawItem::opaque(self.static_idle, model, MaterialKind::Canvas, base_y);
+            d.roughness = 0.78;
+            d.tint = tint;
+            d.emissive = emissive;
+            d.emissive_strength = emissive_strength;
+            out.push(d);
+            return;
+        }
 
         // Zero-slip brisk walk cycle (`stride = 0.52 rad` -> exact step length = 0.805m, full cycle = 1.61m!)
         // +rot_x swings limb BACKWARD (-Z), -rot_x swings limb FORWARD (+Z)
@@ -442,8 +675,6 @@ impl HumanoidRig {
         let twist = phase.sin() * 0.12 * sb;
         let lean_fwd = 0.06 * sb + (pose.chop_t * PI).sin() * 0.20;
 
-        // Compute exact articulated hip -> knee -> ankle -> flat-sole transforms so the stance boot
-        // stays FLAT on the sand with ZERO floating and ZERO tiptoe hover!
         let base_root = Mat4::translation(pose.pos)
             .mul(Mat4::rotation_y(pose.yaw))
             .mul(Mat4::scale(Vec3::new(s, s, s)));
@@ -456,9 +687,7 @@ impl HumanoidRig {
         let on_deck = pose.pos.y > terrain.height_at(pose.pos.x, pose.pos.z) + 0.06;
 
         for (i, &(sgn, leg_p)) in leg_params.iter().enumerate() {
-            // Forward/stance leg stays straighter; trailing push-off leg bends cleanly backward at the knee
             let knee = (leg_p.max(0.0) * 0.76 + (-leg_p).max(0.0) * 0.10 + 0.03 * sb).min(0.84);
-            // Ankle counter-rotates so the boot sole stays FLAT parallel to the ground during stance!
             let is_swing_back = (leg_p * 1.8).clamp(0.0, 1.0);
             let ankle = -(leg_p + knee) * (1.0 - 0.35 * is_swing_back);
 
@@ -467,7 +696,6 @@ impl HumanoidRig {
             let boot_l = calf_l.mul(Mat4::translation(Vec3::new(0.0, -0.34, 0.0))).mul(Mat4::rotation_x(ankle));
             leg_local_mats[i] = (thigh_l, calf_l, boot_l);
 
-            // Measure exact heel & toe contact height directly on the heightfield (or elevated porch deck!)
             let heel = base_root.mul(boot_l).transform_point(Vec3::new(0.0, -0.108, -0.05));
             let toe = base_root.mul(boot_l).transform_point(Vec3::new(0.0, -0.108, 0.14));
             let sole = if heel.y <= toe.y { heel } else { toe };
@@ -480,8 +708,6 @@ impl HumanoidRig {
             clearances[i] = sole.y - ground_under_foot;
         }
 
-        // Standing still: match downhill foot (`max` clearance) so NEITHER boot ever hovers above a slope!
-        // Walking: match planted stance foot (`min` clearance) so the supporting boot locks solidly onto sand!
         let min_c = clearances[0].min(clearances[1]);
         let max_c = clearances[0].max(clearances[1]);
         let move_t = (sb / 0.16).clamp(0.0, 1.0);
@@ -501,7 +727,6 @@ impl HumanoidRig {
         let gy = pose.pos.y;
         let deck_y = if on_deck { pose.pos.y } else { -100.0 };
 
-        // 1. Rich terrain-conforming soft Gaussian contact AO under character (+ sole shadows on desktop)
         out.push(Self::ground_decal_draw(
             self.contact,
             self.soft_shadow_tex,
@@ -540,6 +765,9 @@ impl HumanoidRig {
             let mut item = DrawItem::opaque(mesh, model, mat, gy);
             item.roughness = rough;
             item.cast_shadow = cast_shadow;
+            item.tint = tint;
+            item.emissive = emissive;
+            item.emissive_strength = emissive_strength;
             out.push(item);
         };
 
@@ -555,7 +783,6 @@ impl HumanoidRig {
             push(self.boot, boot_m, MaterialKind::Wood, 0.62, !hh);
         }
 
-        // Left & Right Arms (elbows flex FORWARD = negative rot_x!)
         let chop_swing = if pose.chop_t > 0.001 {
             let p = pose.chop_t;
             if p < 0.42 {
@@ -568,14 +795,20 @@ impl HumanoidRig {
         };
 
         for &(sgn, is_right) in &[(-1.0f32, false), (1.0, true)] {
-            let arm_pitch = if is_right && pose.chop_t > 0.001 {
+            let arm_pitch = if aim_gun_pose && is_right {
+                -1.35 + (pose.chop_t * PI).sin() * 0.25
+            } else if aim_gun_pose && !is_right {
+                -0.95
+            } else if is_right && pose.chop_t > 0.001 {
                 chop_swing
             } else if is_right && self.carry_staff {
                 -0.32
             } else {
                 (if is_right { -stride } else { stride }) * 0.68
             };
-            let elbow = if is_right && pose.chop_t > 0.001 {
+            let elbow = if aim_gun_pose {
+                -0.18
+            } else if is_right && pose.chop_t > 0.001 {
                 -0.45
             } else if is_right && self.carry_staff {
                 -0.72
@@ -593,10 +826,19 @@ impl HumanoidRig {
             push(self.forearm, farm_m, MaterialKind::Solid, 0.76, !hh);
 
             if is_right {
-                let tool_m = farm_m
-                    .mul(Mat4::translation(Vec3::new(0.0, -0.24, 0.04)))
-                    .mul(Mat4::rotation_x(if self.carry_staff { 0.55 } else { 1.15 }));
-                push(self.tool, tool_m, MaterialKind::Wood, 0.52, !hh);
+                if let Some(wmesh) = weapon_override {
+                    let rot_x = if aim_gun_pose {
+                        0.02
+                    } else if self.carry_staff {
+                        0.55
+                    } else {
+                        1.15
+                    };
+                    let tool_m = farm_m
+                        .mul(Mat4::translation(Vec3::new(0.0, -0.24, 0.04)))
+                        .mul(Mat4::rotation_x(rot_x));
+                    push(wmesh, tool_m, MaterialKind::Solid, 0.38, !hh);
+                }
             }
         }
     }

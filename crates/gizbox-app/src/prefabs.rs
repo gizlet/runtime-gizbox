@@ -144,6 +144,21 @@ pub struct PrefabLibrary {
     pub cabin_table_m: MeshData,
     pub cabin_rug_m: MeshData,
     pub cabin_wall_m: MeshData,
+    // Multi-genre architectural & interactive prefabs (Dungeon ARPG / Twin-Stick Shooter / Co-op Puzzle)
+    pub stone_wall_m: MeshData,
+    pub stone_pillar_m: MeshData,
+    pub torch_stand_m: MeshData,
+    pub torch_flame_m: MeshData,
+    pub neon_wall_m: MeshData,
+    pub neon_wall_glow_m: MeshData,
+    pub neon_crate_m: MeshData,
+    pub energy_barrier_m: MeshData,
+    pub pressure_plate_m: MeshData,
+    pub bridge_tile_m: MeshData,
+    pub energy_crystal_m: MeshData,
+    pub portal_frame_m: MeshData,
+    pub portal_core_m: MeshData,
+    pub temple_wall_m: MeshData,
     pub boat_mesh: GpuMesh,
     pub hen_mesh: GpuMesh,
     pub billboard_mesh: GpuMesh,
@@ -367,6 +382,75 @@ impl PrefabLibrary {
         meshes::add_box(&mut cabin_wall_m, Vec3::new(-4.1, 1.4, 0.0), Vec3::new(0.44, 2.8, 7.6), [0.64, 0.47, 0.31]);
         meshes::add_box(&mut cabin_wall_m, Vec3::new(4.1, 1.4, 0.0), Vec3::new(0.44, 2.8, 7.6), [0.64, 0.47, 0.31]);
 
+        // Dungeon & Castle stone architecture
+        let mut stone_wall_m = MeshData::new();
+        meshes::add_box(&mut stone_wall_m, Vec3::new(0.0, 1.15, 0.0), Vec3::new(3.8, 2.30, 0.88), [0.40, 0.39, 0.44]);
+        meshes::add_box(&mut stone_wall_m, Vec3::new(0.0, 2.38, 0.0), Vec3::new(3.92, 0.24, 0.98), [0.50, 0.48, 0.52]);
+        meshes::add_box(&mut stone_wall_m, Vec3::new(0.0, 0.16, 0.0), Vec3::new(3.92, 0.32, 0.98), [0.32, 0.31, 0.36]);
+
+        let mut stone_pillar_m = MeshData::new();
+        meshes::add_box(&mut stone_pillar_m, Vec3::new(0.0, 0.22, 0.0), Vec3::new(1.18, 0.44, 1.18), [0.46, 0.44, 0.48]);
+        meshes::add_tapered_tube(
+            &mut stone_pillar_m, 0.42, 2.75, 0.44, 0.38, if handheld { 6 } else { 10 }, 1,
+            [0.42, 0.41, 0.46], [0.52, 0.50, 0.54], false, false, Mat4::IDENTITY,
+        );
+        meshes::add_box(&mut stone_pillar_m, Vec3::new(0.0, 2.88, 0.0), Vec3::new(1.16, 0.30, 1.16), [0.54, 0.52, 0.56]);
+
+        let mut torch_stand_m = MeshData::new();
+        meshes::add_box(&mut torch_stand_m, Vec3::new(0.0, 0.14, 0.0), Vec3::new(0.68, 0.28, 0.68), [0.34, 0.32, 0.36]);
+        meshes::add_tapered_tube(
+            &mut torch_stand_m, 0.26, 1.25, 0.16, 0.28, 6, 1,
+            [0.24, 0.22, 0.24], [0.36, 0.30, 0.26], true, true, Mat4::IDENTITY,
+        );
+        let mut torch_flame_m = MeshData::new();
+        meshes::add_ellipsoid(
+            &mut torch_flame_m, 0.22, 0.34, 0.22, 4, 6, [1.0, 0.72, 0.24],
+            Mat4::translation(Vec3::new(0.0, 1.52, 0.0)), |_| 1.0,
+        );
+
+        // Sci-Fi / Neon Shooter tactical cover
+        let mut neon_wall_m = MeshData::new();
+        meshes::add_box(&mut neon_wall_m, Vec3::new(0.0, 0.78, 0.0), Vec3::new(3.2, 1.56, 0.72), [0.22, 0.26, 0.34]);
+        meshes::add_box(&mut neon_wall_m, Vec3::new(0.0, 1.60, 0.0), Vec3::new(3.28, 0.14, 0.80), [0.30, 0.35, 0.44]);
+        let mut neon_wall_glow_m = MeshData::new();
+        meshes::add_box(&mut neon_wall_glow_m, Vec3::new(0.0, 1.26, 0.0), Vec3::new(3.05, 0.11, 0.78), [0.20, 0.95, 1.0]);
+
+        let mut neon_crate_m = MeshData::new();
+        meshes::add_box(&mut neon_crate_m, Vec3::new(0.0, 0.56, 0.0), Vec3::new(1.24, 1.12, 1.24), [0.26, 0.30, 0.38]);
+        meshes::add_box(&mut neon_crate_m, Vec3::new(0.0, 1.14, 0.0), Vec3::new(1.10, 0.08, 1.10), [0.98, 0.66, 0.18]);
+
+        let mut energy_barrier_m = MeshData::new();
+        meshes::add_box(&mut energy_barrier_m, Vec3::new(-1.3, 0.9, 0.0), Vec3::new(0.24, 1.8, 0.24), [0.35, 0.38, 0.46]);
+        meshes::add_box(&mut energy_barrier_m, Vec3::new(1.3, 0.9, 0.0), Vec3::new(0.24, 1.8, 0.24), [0.35, 0.38, 0.46]);
+        meshes::add_box(&mut energy_barrier_m, Vec3::new(0.0, 0.65, 0.0), Vec3::new(2.4, 0.16, 0.10), [1.0, 0.28, 0.24]);
+        meshes::add_box(&mut energy_barrier_m, Vec3::new(0.0, 1.25, 0.0), Vec3::new(2.4, 0.16, 0.10), [1.0, 0.28, 0.24]);
+
+        // Co-op Sky-Temple puzzle prefabs
+        let mut pressure_plate_m = MeshData::new();
+        meshes::add_box(&mut pressure_plate_m, Vec3::new(0.0, 0.06, 0.0), Vec3::new(1.75, 0.12, 1.75), [0.46, 0.48, 0.54]);
+        meshes::add_box(&mut pressure_plate_m, Vec3::new(0.0, 0.13, 0.0), Vec3::new(1.26, 0.08, 1.26), [1.0, 0.88, 0.42]);
+
+        let mut bridge_tile_m = MeshData::new();
+        meshes::add_box(&mut bridge_tile_m, Vec3::new(0.0, -0.06, 0.0), Vec3::new(3.2, 0.18, 2.5), [0.22, 0.86, 0.96]);
+        meshes::add_box(&mut bridge_tile_m, Vec3::new(0.0, 0.04, -1.16), Vec3::new(3.2, 0.10, 0.14), [0.96, 0.88, 0.46]);
+        meshes::add_box(&mut bridge_tile_m, Vec3::new(0.0, 0.04, 1.16), Vec3::new(3.2, 0.10, 0.14), [0.96, 0.88, 0.46]);
+
+        let mut energy_crystal_m = MeshData::new();
+        meshes::add_box(&mut energy_crystal_m, Vec3::new(0.0, 0.22, 0.0), Vec3::new(0.92, 0.44, 0.92), [0.44, 0.46, 0.52]);
+        meshes::add_tapered_tube(&mut energy_crystal_m, 0.48, 1.25, 0.08, 0.34, 6, 1, [0.95, 0.98, 1.0], [1.0, 1.0, 1.0], true, false, Mat4::IDENTITY);
+        meshes::add_tapered_tube(&mut energy_crystal_m, 1.25, 1.95, 0.34, 0.04, 6, 1, [1.0, 1.0, 1.0], [0.90, 0.96, 1.0], false, true, Mat4::IDENTITY);
+
+        let mut portal_frame_m = MeshData::new();
+        meshes::add_box(&mut portal_frame_m, Vec3::new(-1.35, 1.4, 0.0), Vec3::new(0.46, 2.8, 0.56), [0.56, 0.52, 0.46]);
+        meshes::add_box(&mut portal_frame_m, Vec3::new(1.35, 1.4, 0.0), Vec3::new(0.46, 2.8, 0.56), [0.56, 0.52, 0.46]);
+        meshes::add_box(&mut portal_frame_m, Vec3::new(0.0, 2.85, 0.0), Vec3::new(3.35, 0.50, 0.66), [0.64, 0.58, 0.48]);
+        let mut portal_core_m = MeshData::new();
+        meshes::add_box(&mut portal_core_m, Vec3::new(0.0, 1.35, 0.0), Vec3::new(2.15, 2.45, 0.14), [0.34, 0.94, 0.88]);
+
+        let mut temple_wall_m = MeshData::new();
+        meshes::add_box(&mut temple_wall_m, Vec3::new(0.0, 0.65, 0.0), Vec3::new(3.4, 1.30, 0.68), [0.80, 0.74, 0.60]);
+        meshes::add_box(&mut temple_wall_m, Vec3::new(0.0, 1.36, 0.0), Vec3::new(3.52, 0.18, 0.78), [0.90, 0.84, 0.68]);
+
         let boat_mesh = renderer.upload_mesh(gpu, &meshes::build_rowboat_lod(handheld), "rowboat")?;
         let hen_mesh = renderer.upload_mesh(gpu, &meshes::build_hen_lod(handheld), "hen")?;
         let billboard_mesh = renderer.upload_mesh(gpu, &gizbox::anim::build_billboard_quad(), "billboard_quad")?;
@@ -418,6 +502,20 @@ impl PrefabLibrary {
             cabin_table_m,
             cabin_rug_m,
             cabin_wall_m,
+            stone_wall_m,
+            stone_pillar_m,
+            torch_stand_m,
+            torch_flame_m,
+            neon_wall_m,
+            neon_wall_glow_m,
+            neon_crate_m,
+            energy_barrier_m,
+            pressure_plate_m,
+            bridge_tile_m,
+            energy_crystal_m,
+            portal_frame_m,
+            portal_core_m,
+            temple_wall_m,
             boat_mesh,
             hen_mesh,
             billboard_mesh,
@@ -445,6 +543,84 @@ pub fn build_terrain_preset(
             }
             let (tv, ti) = meshes::build_terrain_mesh(&hf);
             (hf, tv, ti, Vec::new(), Vec::new())
+        }
+        "dungeon_crypt" => {
+            // Carved stone ARPG crypt hall with outer moat/abyss rim & raised north boss dais!
+            let (cols, rows) = if handheld { (34, 30) } else { (72, 64) };
+            let mut hf = Heightfield::new(cols, rows, -20.0, 20.0, -18.0, 18.0, -1.6);
+            for r in 0..hf.rows {
+                for c in 0..hf.cols {
+                    let (x, z) = hf.grid_xz(c, r);
+                    let idx = hf.idx(c, r);
+                    let n = (fbm2(x * 0.24, z * 0.24, 3) - 0.5) * 0.10;
+                    let inside = x.abs() <= 14.5 && z.abs() <= 13.5;
+                    let dais = x.abs() <= 6.2 && z <= -5.2 && z >= -12.8;
+                    let h = if !inside {
+                        -1.15
+                    } else if dais {
+                        0.42 + n * 0.35
+                    } else {
+                        0.08 + n * 0.35
+                    };
+                    hf.heights[idx] = h;
+                    // Checkerboard flagstone rock + warm dusty grit
+                    let tile = (((x * 0.45).floor() as i32 + (z * 0.45).floor() as i32) & 1) as f32;
+                    let ao = if inside { 0.80 + tile * 0.14 } else { 0.32 };
+                    hf.splats[idx] = [0.24 * (1.0 - tile * 0.3), 0.04, 0.72 + tile * 0.1, ao];
+                }
+            }
+            let (tv, ti) = meshes::build_terrain_mesh(&hf);
+            (hf, tv, ti, Vec::new(), Vec::new())
+        }
+        "neon_arena" => {
+            // Armored sci-fi deck arena for Twin-Stick Shooter with dark slate tiles & raised perimeter
+            let (cols, rows) = if handheld { (34, 30) } else { (72, 64) };
+            let mut hf = Heightfield::new(cols, rows, -20.0, 20.0, -17.0, 17.0, -2.0);
+            for r in 0..hf.rows {
+                for c in 0..hf.cols {
+                    let (x, z) = hf.grid_xz(c, r);
+                    let idx = hf.idx(c, r);
+                    let edge = (x.abs() - 14.8).max(z.abs() - 12.2);
+                    hf.heights[idx] = if edge > 0.0 { 0.55 } else { 0.05 };
+                    let grid_x = (x * 0.5).fract().abs();
+                    let grid_z = (z * 0.5).fract().abs();
+                    let is_line = grid_x < 0.08 || grid_z < 0.08;
+                    let ao = if is_line { 0.96 } else if edge > 0.0 { 0.52 } else { 0.66 };
+                    hf.splats[idx] = [0.12, 0.04, 0.84, ao];
+                }
+            }
+            let (tv, ti) = meshes::build_terrain_mesh(&hf);
+            (hf, tv, ti, Vec::new(), Vec::new())
+        }
+        "coop_temple" => {
+            // Sunny Twin-Sparks floating sky-garden split into Left Island, Right Island & North Sanctuary over turquoise water!
+            let (cols, rows) = if handheld { (40, 34) } else { (96, 80) };
+            let mut hf = Heightfield::new(cols, rows, -22.0, 22.0, -18.0, 18.0, 0.0);
+            for r in 0..hf.rows {
+                for c in 0..hf.cols {
+                    let (x, z) = hf.grid_xz(c, r);
+                    let idx = hf.idx(c, r);
+                    let left_isl = x >= -13.2 && x <= -2.3 && z >= -4.8 && z <= 10.2;
+                    let right_isl = x >= 2.3 && x <= 13.2 && z >= -4.8 && z <= 10.2;
+                    let north_isl = x >= -10.5 && x <= 10.5 && z >= -13.2 && z <= -7.2;
+                    let h = if left_isl || right_isl || north_isl {
+                        0.72 + (fbm2(x * 0.14, z * 0.14, 2) - 0.5) * 0.08
+                    } else {
+                        -1.25
+                    };
+                    hf.heights[idx] = h;
+                    if left_isl || right_isl || north_isl {
+                        let grass = if z < -7.2 { 0.25 } else { 0.62 };
+                        hf.splats[idx] = [1.0 - grass, grass, 0.10, 0.95];
+                    } else {
+                        hf.splats[idx] = [0.75, 0.0, 0.25, 0.72];
+                    }
+                }
+            }
+            let (tv, ti) = meshes::build_terrain_mesh(&hf);
+            let (w_cols, w_rows) = if handheld { (24, 20) } else { (64, 56) };
+            let (wv, wi) = meshes::build_water_mesh(&hf, w_cols, w_rows, |_, _| 0.45);
+            (hf, tv, ti, wv, wi)
         }
         "flat_meadow" => {
             let (cols, rows) = if handheld { (32, 32) } else { (80, 80) };
@@ -729,6 +905,65 @@ pub fn bake_chunk_draws(
             "cabin_walls" => {
                 let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
                 batcher.push(&lib.cabin_wall_m, m, MaterialKind::Planks, None, None, [1.0; 4], 0.88, 0.0, 0.85, 0.0, 0.0, 0.0, false, true, gy, [0.0; 3], 0.0, 0.0);
+            }
+            "stone_wall" => {
+                let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
+                batcher.push(&lib.stone_wall_m, m, MaterialKind::Rock, None, None, [1.0; 4], 0.88, 0.0, 0.85, 0.0, 0.0, 0.0, false, true, gy, [0.0; 3], 0.0, occ);
+            }
+            "stone_pillar" => {
+                let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
+                batcher.push(&lib.stone_pillar_m, m, MaterialKind::Rock, None, None, [1.0; 4], 0.86, 0.0, 0.85, 0.0, 0.0, 0.0, false, true, gy, [0.0; 3], 0.0, 1.0);
+            }
+            "torch_sconce" => {
+                let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
+                batcher.push(&lib.torch_stand_m, m, MaterialKind::Rock, None, None, [1.0; 4], 0.80, 0.25, 0.6, 0.0, 0.0, 0.0, false, false, gy, [0.0; 3], 0.0, 0.0);
+                batcher.push(&lib.torch_flame_m, m, MaterialKind::Solid, None, None, [1.0; 4], 0.70, 0.0, 0.0, 0.0, 0.0, 0.0, false, false, gy, [1.85, 0.86, 0.22], 2.2, 0.0);
+            }
+            "neon_wall" => {
+                let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
+                let glow = if s.variant % 2 == 1 { [1.0, 0.56, 0.14] } else { [0.16, 0.92, 1.0] };
+                batcher.push(&lib.neon_wall_m, m, MaterialKind::Solid, None, None, [1.0; 4], 0.55, 0.35, 0.4, 0.0, 0.0, 0.0, false, true, gy, [0.0; 3], 0.0, 0.0);
+                batcher.push(&lib.neon_wall_glow_m, m, MaterialKind::Solid, None, None, [1.0; 4], 0.35, 0.0, 0.0, 0.0, 0.0, 0.0, false, false, gy, glow, 1.65, 0.0);
+            }
+            "neon_crate" => {
+                let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
+                batcher.push(&lib.neon_crate_m, m, MaterialKind::Solid, None, None, [1.0; 4], 0.52, 0.30, 0.4, 0.0, 0.0, 0.0, false, !handheld, gy, [0.0; 3], 0.0, 0.0);
+            }
+            "energy_barrier" => {
+                let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
+                batcher.push(&lib.energy_barrier_m, m, MaterialKind::Solid, None, None, [1.0; 4], 0.40, 0.0, 0.0, 0.0, 0.0, 0.0, false, false, gy, [1.35, 0.26, 0.22], 1.75, 0.0);
+            }
+            "pressure_plate" => {
+                let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
+                let glow = match s.variant % 3 {
+                    0 => [1.0, 0.48, 0.18],
+                    1 => [0.20, 0.92, 1.0],
+                    _ => [0.32, 0.98, 0.46],
+                };
+                batcher.push(&lib.pressure_plate_m, m, MaterialKind::Solid, None, None, [1.0; 4], 0.50, 0.20, 0.0, 0.0, 0.0, 0.0, false, false, gy, glow, 0.65, 0.0);
+            }
+            "bridge_tile" => {
+                let bp = Vec3::new(s.x, 0.72 + s.y_offset, s.z);
+                let m = Mat4::trs(bp, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
+                batcher.push(&lib.bridge_tile_m, m, MaterialKind::Solid, None, None, [1.0; 4], 0.42, 0.15, 0.0, 0.0, 0.0, 0.0, false, false, bp.y, [0.20, 0.88, 1.0], 0.95, 0.0);
+            }
+            "energy_crystal" => {
+                let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
+                let glow = match s.variant % 3 {
+                    0 => [1.0, 0.46, 0.18],
+                    1 => [0.22, 0.92, 1.0],
+                    _ => [0.98, 0.86, 0.30],
+                };
+                batcher.push(&lib.energy_crystal_m, m, MaterialKind::Solid, None, None, [glow[0], glow[1], glow[2], 1.0], 0.35, 0.10, 0.0, 0.0, 0.0, 0.0, false, false, gy, glow, 1.35, 0.0);
+            }
+            "portal_gate" => {
+                let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
+                batcher.push(&lib.portal_frame_m, m, MaterialKind::Rock, None, None, [1.0; 4], 0.82, 0.0, 0.85, 0.0, 0.0, 0.0, false, true, gy, [0.0; 3], 0.0, 0.0);
+                batcher.push(&lib.portal_core_m, m, MaterialKind::Solid, None, None, [1.0; 4], 0.30, 0.0, 0.0, 0.0, 0.0, 0.0, true, false, gy, [0.28, 0.96, 0.88], 1.85, 0.0);
+            }
+            "temple_wall" => {
+                let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
+                batcher.push(&lib.temple_wall_m, m, MaterialKind::Rock, None, None, [1.0; 4], 0.84, 0.0, 0.70, 0.0, 0.0, 0.0, false, true, gy, [0.0; 3], 0.0, 0.0);
             }
             _ => {
                 // Unknown prefab gracefully falls back to a wooden crate so external scenes never crash!

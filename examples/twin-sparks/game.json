@@ -1,0 +1,16 @@
+{
+  "id": "io.gizlet.twin-sparks",
+  "name": "Twin Sparks Co-op",
+  "name_zh": "双星奇旅 · 合作解谜",
+  "version": "0.3.0",
+  "entry_script": "scripts/main.lua",
+  "initial_scene": "scenes/temple.json",
+  "window_title": "双星奇旅 · Twin Sparks (gizbox Co-op)",
+  "target_fps": 60,
+  "mode": "scripted",
+  "input_mode": "coop",
+  "lighting": "temple",
+  "bgm": "coop",
+  "camera_distance": 28.0,
+  "camera_pitch_deg": 56.0
+}

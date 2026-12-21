@@ -42,9 +42,10 @@ impl AmbienceParams {
     }
 }
 
-/// Real-time procedural tropical island ambient soundtrack (`PcmSource`) — gentle pentatonic
-/// kalimba/marimba plucks + rhythmic ocean surf swell + warm 3D campfire crackle.
-struct IslandAtmosphereSource {
+/// Real-time procedural multi-genre BGM synthesizer (`PcmSource`) supporting
+/// `"island"`, `"dungeon"`, `"neon"`, and `"coop"` themes — zero audio files required!
+struct ThemeBgmSource {
+    theme: u8, // 0=island, 1=dungeon, 2=neon, 3=coop
     sample_idx: u64,
     rng: u64,
     surf_lp: f32,
@@ -52,9 +53,16 @@ struct IslandAtmosphereSource {
     params: Arc<AmbienceParams>,
 }
 
-impl IslandAtmosphereSource {
-    fn new(params: Arc<AmbienceParams>) -> Self {
+impl ThemeBgmSource {
+    fn new(theme_name: &str, params: Arc<AmbienceParams>) -> Self {
+        let theme = match theme_name.trim().to_ascii_lowercase().as_str() {
+            "dungeon" | "arpg" | "crypt" => 1,
+            "neon" | "shooter" | "cyber" => 2,
+            "coop" | "temple" | "spark" => 3,
+            _ => 0,
+        };
         Self {
+            theme,
             sample_idx: 0,
             rng: 0x9E37_79B9_7F4A_7C15,
             surf_lp: 0.0,
@@ -71,18 +79,43 @@ impl IslandAtmosphereSource {
     }
 }
 
-impl PcmSource for IslandAtmosphereSource {
+impl PcmSource for ThemeBgmSource {
     fn read_stereo_i16(&mut self, out: &mut [i16]) -> usize {
-        // Warm C-major pentatonic island kalimba motif (Hz)
-        const MELODY: [f32; 16] = [
+        const ISLAND_MEL: [f32; 16] = [
             261.63, 329.63, 392.00, 523.25, 440.00, 392.00, 329.63, 0.0,
             293.66, 392.00, 440.00, 587.33, 523.25, 440.00, 392.00, 0.0,
         ];
-        const BASS: [f32; 4] = [130.81, 146.83, 164.81, 130.81];
+        const ISLAND_BASS: [f32; 4] = [130.81, 146.83, 164.81, 130.81];
+
+        // Atmospheric D-minor Torchlight/Diablo dungeon lute & sub-drone
+        const DUNGEON_MEL: [f32; 16] = [
+            293.66, 349.23, 440.00, 415.30, 349.23, 329.63, 293.66, 0.0,
+            220.00, 293.66, 349.23, 329.63, 261.63, 246.94, 220.00, 0.0,
+        ];
+        const DUNGEON_BASS: [f32; 4] = [73.42, 87.31, 82.41, 73.42];
+
+        // Driving E-minor synthwave twin-stick shooter pulse
+        const NEON_MEL: [f32; 16] = [
+            329.63, 0.0, 392.00, 493.88, 659.25, 493.88, 392.00, 440.00,
+            329.63, 0.0, 440.00, 523.25, 587.33, 523.25, 493.88, 392.00,
+        ];
+        const NEON_BASS: [f32; 4] = [82.41, 82.41, 98.00, 110.00];
+
+        // Bright playful G-major co-op puzzle marimba
+        const COOP_MEL: [f32; 16] = [
+            392.00, 493.88, 587.33, 783.99, 659.25, 587.33, 493.88, 587.33,
+            440.00, 523.25, 659.25, 783.99, 659.25, 587.33, 493.88, 0.0,
+        ];
+        const COOP_BASS: [f32; 4] = [196.00, 164.81, 130.81, 146.83];
 
         let sr = OUTPUT_SAMPLE_RATE as f32;
         let (fire_gain, surf_gain, night) = self.params.load();
-        let step_secs = 0.42 + night * 0.14;
+        let step_secs = match self.theme {
+            1 => 0.48,
+            2 => 0.16,
+            3 => 0.28,
+            _ => 0.42 + night * 0.14,
+        };
         let step_samples = (step_secs * sr) as u64;
         let frames = out.len() / 2;
 
@@ -90,42 +123,106 @@ impl PcmSource for IslandAtmosphereSource {
             let s = self.sample_idx;
             self.sample_idx = s.wrapping_add(1);
             let t = s as f32 / sr;
-
-            // 1. Ocean surf: gentle low-pass filtered pink-ish wave swell
-            let n = self.next_noise();
-            self.surf_lp += (n - self.surf_lp) * 0.018;
-            let wave_env = 0.45 + 0.55 * (t * 0.55).sin().powi(2);
-            let surf = self.surf_lp * wave_env * (0.08 + 0.14 * surf_gain);
-
-            // 2. Campfire crackle: warm low rumble + sparse tiny wood pops
-            let pop = if n > 0.9965 { n * 0.42 } else { 0.0 };
-            self.fire_lp += (n - self.fire_lp) * 0.08;
-            let fire = (self.fire_lp * 0.08 + pop) * fire_gain;
-
-            // 3. Soft kalimba pluck melody
-            let step_idx = ((s / step_samples) as usize) % MELODY.len();
+            let step_idx = ((s / step_samples) as usize) % 16;
             let local_t = (s % step_samples) as f32 / sr;
-            let freq = MELODY[step_idx];
-            let pluck = if freq > 1.0 {
-                let env = (-local_t * 6.5).exp() * (local_t * 95.0).min(1.0);
-                let fund = (std::f32::consts::TAU * freq * local_t).sin();
-                let over = (std::f32::consts::TAU * freq * 2.0 * local_t).sin() * 0.22;
-                (fund + over) * env * 0.12
-            } else {
-                0.0
+            let bass_idx = ((s / (step_samples * 4)) as usize) % 4;
+            let bass_t = (s % (step_samples * 4)) as f32 / sr;
+
+            let (l, r) = match self.theme {
+                1 => {
+                    // Dungeon: warm torch crackle + moody lute arpeggio + deep drone
+                    let n = self.next_noise();
+                    let pop = if n > 0.997 { n * 0.35 } else { 0.0 };
+                    self.fire_lp += (n - self.fire_lp) * 0.06;
+                    let torch = (self.fire_lp * 0.05 + pop) * (0.35 + fire_gain * 0.45);
+                    let freq = DUNGEON_MEL[step_idx];
+                    let pluck = if freq > 1.0 {
+                        let env = (-local_t * 4.5).exp() * (local_t * 80.0).min(1.0);
+                        ((std::f32::consts::TAU * freq * local_t).sin()
+                            + (std::f32::consts::TAU * freq * 3.0 * local_t).sin() * 0.12)
+                            * env
+                            * 0.12
+                    } else {
+                        0.0
+                    };
+                    let bf = DUNGEON_BASS[bass_idx];
+                    let drone = (std::f32::consts::TAU * bf * t).sin() * 0.09
+                        + (std::f32::consts::TAU * bf * 1.5 * t).sin() * 0.03;
+                    let pan = ((step_idx as f32 / 15.0) - 0.5) * 0.35;
+                    (torch + drone + pluck * (1.0 - pan), torch + drone + pluck * (1.0 + pan))
+                }
+                2 => {
+                    // Neon shooter: crisp synthwave saw/pulse lead + punchy 8th bass + hihat tick
+                    let freq = NEON_MEL[step_idx];
+                    let lead = if freq > 1.0 {
+                        let env = (-local_t * 11.0).exp() * (local_t * 140.0).min(1.0);
+                        let p = (std::f32::consts::TAU * freq * local_t).sin();
+                        let sq = if p >= 0.0 { 0.55 } else { -0.55 };
+                        (p * 0.65 + sq * 0.35) * env * 0.095
+                    } else {
+                        0.0
+                    };
+                    let bf = NEON_BASS[bass_idx];
+                    let bass_env = (-local_t * 9.0).exp();
+                    let bass = (std::f32::consts::TAU * bf * t).sin() * bass_env * 0.11;
+                    let n = self.next_noise();
+                    let hat = if step_idx % 2 == 1 {
+                        n * (-local_t * 45.0).exp() * 0.035
+                    } else {
+                        0.0
+                    };
+                    let pan = if step_idx % 2 == 0 { -0.18 } else { 0.18 };
+                    (bass + hat + lead * (1.0 - pan), bass + hat + lead * (1.0 + pan))
+                }
+                3 => {
+                    // Co-op temple: sparkling cheerful marimba + gentle breeze
+                    let freq = COOP_MEL[step_idx];
+                    let bell = if freq > 1.0 {
+                        let env = (-local_t * 7.5).exp() * (local_t * 120.0).min(1.0);
+                        ((std::f32::consts::TAU * freq * local_t).sin()
+                            + (std::f32::consts::TAU * freq * 2.0 * local_t).sin() * 0.25)
+                            * env
+                            * 0.115
+                    } else {
+                        0.0
+                    };
+                    let bf = COOP_BASS[bass_idx];
+                    let bass_env = (-bass_t * 2.4).exp() * (bass_t * 30.0).min(1.0);
+                    let bass = (std::f32::consts::TAU * bf * bass_t).sin() * bass_env * 0.075;
+                    let pan = ((step_idx as f32 / 15.0) - 0.5) * 0.40;
+                    (bass + bell * (1.0 - pan), bass + bell * (1.0 + pan))
+                }
+                _ => {
+                    // Island: kalimba + surf + campfire
+                    let n = self.next_noise();
+                    self.surf_lp += (n - self.surf_lp) * 0.018;
+                    let wave_env = 0.45 + 0.55 * (t * 0.55).sin().powi(2);
+                    let surf = self.surf_lp * wave_env * (0.08 + 0.14 * surf_gain);
+                    let pop = if n > 0.9965 { n * 0.42 } else { 0.0 };
+                    self.fire_lp += (n - self.fire_lp) * 0.08;
+                    let fire = (self.fire_lp * 0.08 + pop) * fire_gain;
+                    let freq = ISLAND_MEL[step_idx];
+                    let pluck = if freq > 1.0 {
+                        let env = (-local_t * 6.5).exp() * (local_t * 95.0).min(1.0);
+                        let fund = (std::f32::consts::TAU * freq * local_t).sin();
+                        let over = (std::f32::consts::TAU * freq * 2.0 * local_t).sin() * 0.22;
+                        (fund + over) * env * 0.12
+                    } else {
+                        0.0
+                    };
+                    let bass_f = ISLAND_BASS[bass_idx];
+                    let bass_env = (-bass_t * 1.4).exp() * (bass_t * 15.0).min(1.0);
+                    let bass = (std::f32::consts::TAU * bass_f * bass_t).sin() * bass_env * 0.07;
+                    let pan = ((step_idx as f32 / 15.0) - 0.5) * 0.35;
+                    (
+                        surf * 1.04 + fire + bass + pluck * (1.0 - pan),
+                        surf * 0.96 + fire + bass + pluck * (1.0 + pan),
+                    )
+                }
             };
 
-            // 4. Warm slow bass pad
-            let bass_f = BASS[((s / (step_samples * 4)) as usize) % BASS.len()];
-            let bass_t = (s % (step_samples * 4)) as f32 / sr;
-            let bass_env = (-bass_t * 1.4).exp() * (bass_t * 15.0).min(1.0);
-            let bass = (std::f32::consts::TAU * bass_f * bass_t).sin() * bass_env * 0.07;
-
-            let pan = ((step_idx as f32 / 15.0) - 0.5) * 0.35;
-            let l = (surf * 1.04 + fire + bass + pluck * (1.0 - pan)).clamp(-0.95, 0.95);
-            let r = (surf * 0.96 + fire + bass + pluck * (1.0 + pan)).clamp(-0.95, 0.95);
-            out[f * 2] = (l * 24000.0) as i16;
-            out[f * 2 + 1] = (r * 24000.0) as i16;
+            out[f * 2] = (l.clamp(-0.95, 0.95) * 24000.0) as i16;
+            out[f * 2 + 1] = (r.clamp(-0.95, 0.95) * 24000.0) as i16;
         }
         frames * 2
     }
@@ -135,7 +232,12 @@ impl PcmSource for IslandAtmosphereSource {
     }
 
     fn current_label(&self) -> Option<String> {
-        Some("island_kalimba_ambience".into())
+        Some(match self.theme {
+            1 => "dungeon_ambience".into(),
+            2 => "neon_synthwave".into(),
+            3 => "coop_marimba".into(),
+            _ => "island_kalimba_ambience".into(),
+        })
     }
 }
 
@@ -190,11 +292,15 @@ impl AudioSystem {
     }
 
     pub fn start_island_bgm(&mut self, gain: f32) {
+        self.start_bgm_theme("island", gain);
+    }
+
+    pub fn start_bgm_theme(&mut self, theme: &str, gain: f32) {
         if self.bgm_started {
             return;
         }
         self.bgm_started = true;
-        let src = IslandAtmosphereSource::new(Arc::clone(&self.params));
+        let src = ThemeBgmSource::new(theme, Arc::clone(&self.params));
         self.mixer.play_music_source(Box::new(src), gain.clamp(0.0, 1.0), 1.0, None);
     }
 
@@ -245,6 +351,22 @@ impl AudioSystem {
         self.synth_clips.insert("rep_up".into(), synth_chord(&[523.25, 659.25, 783.99, 1046.5], 0.36, 0.45));
         self.synth_clips.insert("rep_down".into(), synth_tone(290.0, 175.0, 0.28, 0.42, false));
         self.synth_clips.insert("portal".into(), synth_tone(320.0, 740.0, 0.28, 0.36, false));
+        // Multi-genre Combat, ARPG, Shooter & Co-op SFX bank
+        self.synth_clips.insert("slash".into(), synth_tone(420.0, 140.0, 0.11, 0.48, true));
+        self.synth_clips.insert("whirlwind".into(), synth_tone(310.0, 560.0, 0.22, 0.46, true));
+        self.synth_clips.insert("fireball".into(), synth_tone(260.0, 95.0, 0.24, 0.54, true));
+        self.synth_clips.insert("gun".into(), synth_tone(780.0, 160.0, 0.085, 0.48, true));
+        self.synth_clips.insert("shotgun".into(), synth_tone(320.0, 58.0, 0.18, 0.68, true));
+        self.synth_clips.insert("laser".into(), synth_tone(1280.0, 380.0, 0.14, 0.42, false));
+        self.synth_clips.insert("hit".into(), synth_tone(210.0, 82.0, 0.09, 0.50, true));
+        self.synth_clips.insert("crit".into(), synth_chord(&[587.33, 880.0, 1174.66], 0.18, 0.52));
+        self.synth_clips.insert("hurt".into(), synth_tone(185.0, 90.0, 0.16, 0.54, true));
+        self.synth_clips.insert("dash".into(), synth_tone(280.0, 620.0, 0.11, 0.36, true));
+        self.synth_clips.insert("loot".into(), synth_chord(&[659.25, 880.0, 1318.5], 0.28, 0.50));
+        self.synth_clips.insert("plate".into(), synth_chord(&[392.0, 587.33], 0.16, 0.44));
+        self.synth_clips.insert("bridge".into(), synth_chord(&[329.63, 493.88, 659.25, 987.77], 0.36, 0.46));
+        self.synth_clips.insert("victory".into(), synth_chord(&[523.25, 659.25, 783.99, 1046.5], 0.52, 0.55));
+        self.synth_clips.insert("gameover".into(), synth_tone(260.0, 110.0, 0.48, 0.48, false));
     }
 }
 
@@ -304,7 +426,7 @@ mod tests {
     fn synthesizes_island_atmosphere_and_sfx_cleanly() {
         let params = Arc::new(AmbienceParams::default());
         params.set(0.8, 0.5, 0.2);
-        let mut src = IslandAtmosphereSource::new(params);
+        let mut src = ThemeBgmSource::new("island", params);
         let mut buf = vec![0i16; 2048];
         let n = src.read_stereo_i16(&mut buf);
         assert_eq!(n, 2048);
@@ -314,5 +436,8 @@ mod tests {
         assert!(sys.synth_clips.contains_key("coin"));
         assert!(sys.synth_clips.contains_key("chop"));
         assert!(sys.synth_clips.contains_key("build"));
+        assert!(sys.synth_clips.contains_key("slash"));
+        assert!(sys.synth_clips.contains_key("gun"));
+        assert!(sys.synth_clips.contains_key("loot"));
     }
 }

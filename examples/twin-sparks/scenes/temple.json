@@ -1,0 +1,25 @@
+{
+  "name": "Sky Sanctuary",
+  "name_zh": "星辉浮岛圣殿",
+  "terrain_preset": "coop_temple",
+  "chunk_size": 32.0,
+  "player_spawn": [-7.0, 6.0],
+  "props": [
+    { "prefab": "pressure_plate", "x": -6.5, "z": 1.6, "variant": 0, "collider_radius": 0.0 },
+    { "prefab": "pressure_plate", "x": 6.5, "z": 1.6, "variant": 1, "collider_radius": 0.0 },
+    { "prefab": "energy_crystal", "x": 0.0, "z": -1.4, "variant": 2, "collider_radius": 0.55 },
+    { "prefab": "energy_crystal", "x": -9.8, "z": -3.2, "variant": 0, "collider_radius": 0.55 },
+    { "prefab": "energy_crystal", "x": 9.8, "z": -3.2, "variant": 1, "collider_radius": 0.55 },
+    { "prefab": "portal_gate", "x": 0.0, "z": -11.6, "collider_radius": 0.0 },
+    { "prefab": "temple_wall", "x": -11.6, "z": 6.0, "yaw": 1.57, "collider_radius": 0.85 },
+    { "prefab": "temple_wall", "x": 11.6, "z": 6.0, "yaw": 1.57, "collider_radius": 0.85 },
+    { "prefab": "temple_wall", "x": -8.2, "z": -11.6, "yaw": 0.0, "collider_radius": 0.85 },
+    { "prefab": "temple_wall", "x": 8.2, "z": -11.6, "yaw": 0.0, "collider_radius": 0.85 },
+    { "prefab": "palm", "x": -11.0, "z": 8.2, "scale": 0.9, "variant": 0, "collider_radius": 0.45 },
+    { "prefab": "palm", "x": 11.0, "z": 8.2, "scale": 0.95, "variant": 2, "collider_radius": 0.45 },
+    { "prefab": "palm", "x": -8.8, "z": -9.8, "scale": 0.88, "variant": 1, "collider_radius": 0.45 },
+    { "prefab": "palm", "x": 8.8, "z": -9.8, "scale": 0.92, "variant": 3, "collider_radius": 0.45 },
+    { "prefab": "torch_sconce", "x": -3.2, "z": -11.2, "collider_radius": 0.45 },
+    { "prefab": "torch_sconce", "x": 3.2, "z": -11.2, "collider_radius": 0.45 }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "name": "Sector 09 Deck",
+  "name_zh": "09号装甲甲板",
+  "terrain_preset": "neon_arena",
+  "chunk_size": 32.0,
+  "player_spawn": [0.0, 6.0],
+  "props": [
+    { "prefab": "neon_wall", "x": -6.2, "z":  2.4, "variant": 0, "collider_radius": 1.35 },
+    { "prefab": "neon_wall", "x":  6.2, "z":  2.4, "variant": 0, "collider_radius": 1.35 },
+    { "prefab": "neon_wall", "x": -6.2, "z": -4.4, "variant": 1, "collider_radius": 1.35 },
+    { "prefab": "neon_wall", "x":  6.2, "z": -4.4, "variant": 1, "collider_radius": 1.35 },
+    { "prefab": "neon_crate", "x":  0.0, "z": -0.6, "collider_radius": 0.85 },
+    { "prefab": "neon_crate", "x": -10.5, "z": -1.0, "collider_radius": 0.85 },
+    { "prefab": "neon_crate", "x":  10.5, "z": -1.0, "collider_radius": 0.85 },
+    { "prefab": "neon_crate", "x": -3.2, "z":  7.2, "collider_radius": 0.85 },
+    { "prefab": "neon_crate", "x":  3.2, "z":  7.2, "collider_radius": 0.85 },
+    { "prefab": "energy_barrier", "x": -11.0, "z": -11.4, "collider_radius": 1.1 },
+    { "prefab": "energy_barrier", "x":   0.0, "z": -11.4, "collider_radius": 1.1 },
+    { "prefab": "energy_barrier", "x":  11.0, "z": -11.4, "collider_radius": 1.1 },
+    { "prefab": "energy_crystal", "x": -13.5, "z": -9.5, "variant": 1, "collider_radius": 0.55 },
+    { "prefab": "energy_crystal", "x":  13.5, "z": -9.5, "variant": 0, "collider_radius": 0.55 },
+    { "prefab": "energy_crystal", "x": -13.5, "z":  9.5, "variant": 0, "collider_radius": 0.55 },
+    { "prefab": "energy_crystal", "x":  13.5, "z":  9.5, "variant": 1, "collider_radius": 0.55 }
+  ]
+}

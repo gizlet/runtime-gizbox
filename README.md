@@ -34,18 +34,36 @@ entry = "game.gbx"
    - Sandboxed Lua 5.4 (`gbx.*` API) + atomic JSON save slots (`GIZLET_SAVE_DIR`).
    - Offline `gizbox pack` cooker (`game-kit-pack` ETC2/texture resizing/normal-map stripping).
 
+## Open Creator Platform (`v0.3`) & Built-in Character Cast
+
+See [docs/CREATOR_GUIDE.md](docs/CREATOR_GUIDE.md) for the complete Lua 5.4 `gbx.*` API reference, built-in **13-character Gizlet Cast** (`ranger`, `merchant`, `spark_red`, `spark_cyan`, `knight`, `mage`, `gunner`, `fox`, `skeleton`, `slime`, `drone`, `boss_golem`, `hen`), **9 swappable hand socket weapons**, **multi-gamepad + single-handheld dual-stick co-op input**, and high-speed Rust combat/projectile/tether FX primitives.
+
+### Cross-Genre Showcase Games (`examples/`)
+
+All 4 standalone `.gbx` games run on the exact same `runtime-gizbox` binary with zero Rust game code:
+- `examples/little-hunter/` — Island survival + manual arithmetic trading RPG (`ranger`, `merchant`, `fox`, `hen`)
+- `examples/twin-sparks/` — **Co-op Puzzle Adventure** supporting 2 gamepads OR single-handheld Left/Right Dual-Stick Co-op (`spark_red`, `spark_cyan`, `fox`)
+- `examples/ember-dungeon/` — **Torchlight / Diablo-style 3D Dungeon ARPG** with live Knight/Mage swap, glowing loot pillars & Boss fight (`knight`, `mage`, `skeleton`, `slime`, `boss_golem`)
+- `examples/neon-breach/` — **Top-Down 3D Twin-Stick Cover Shooter** with 3 swappable weapons, cover-blocking projectiles & Mech Boss (`gunner`, `drone`, `skeleton`, `boss_golem`)
+
 ## Quick Start (Desktop)
 
 ```sh
-# Run the flagship example directly from source directory
+# List all 13 built-in 3D characters & 9 swappable hand weapons
+cargo run --release -p gizbox-app -- cast
+
+# Scaffold a brand-new .gbx game project (coop | arpg | shooter)
+cargo run --release -p gizbox-app -- init ./my-game --template arpg
+
+# Run any example directly from source directory
+cargo run --release -p gizbox-app -- run examples/ember-dungeon
+cargo run --release -p gizbox-app -- run examples/twin-sparks
+cargo run --release -p gizbox-app -- run examples/neon-breach
 cargo run --release -p gizbox-app -- run examples/little-hunter
 
-# Cook & pack a handheld .gbx game file
-cargo run --release -p gizbox-app -- pack --profile handheld examples/little-hunter -o dist/little-hunter.gbx
+# Cook & pack a standalone handheld .gbx game file
+cargo run --release -p gizbox-app -- pack --profile handheld examples/ember-dungeon -o dist/ember-dungeon.gbx
 
-# Run the packed .gbx file
-cargo run --release -p gizbox-app -- run dist/little-hunter.gbx
-
-# Run headless visual regression screenshots
-cargo run --release -p gizbox-app -- run --shot shots/ examples/little-hunter
+# Capture headless 640x480 visual regression screenshots
+cargo run --release -p gizbox-app -- run --quality handheld --shot shots/ examples/ember-dungeon
 ```

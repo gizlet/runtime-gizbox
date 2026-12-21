@@ -1,0 +1,16 @@
+{
+  "id": "io.gizlet.ember-dungeon",
+  "name": "Ember Dungeon ARPG",
+  "name_zh": "余烬地牢 · 刷宝 ARPG",
+  "version": "0.3.0",
+  "entry_script": "scripts/main.lua",
+  "initial_scene": "scenes/crypt.json",
+  "window_title": "余烬地牢 · Ember Dungeon (gizbox ARPG)",
+  "target_fps": 60,
+  "mode": "scripted",
+  "input_mode": "single",
+  "lighting": "dungeon",
+  "bgm": "dungeon",
+  "camera_distance": 24.0,
+  "camera_pitch_deg": 56.0
+}

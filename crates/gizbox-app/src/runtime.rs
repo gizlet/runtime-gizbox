@@ -352,6 +352,9 @@ fn lighting_for_mode(
 
 pub fn run_game(opts: RunOptions) -> Result<(), String> {
     let pkg = GbxPackage::open(&opts.entry_path)?;
+    if pkg.manifest().mode.as_deref() == Some("scripted") {
+        return crate::scripted::run_scripted_game(opts, pkg);
+    }
     let manifest = pkg.manifest().clone();
     let asset_dir_guard = PackageAssetDir::prepare(&pkg)?;
     let assets_dir = asset_dir_guard.root.join("assets");
@@ -482,6 +485,7 @@ pub fn run_game(opts: RunOptions) -> Result<(), String> {
         prop_count: scene.world.prop_count(),
         visible_chunks: scene.chunk_draws.len(),
         fps: 30.0,
+        ..Default::default()
     });
     script.call_init()?;
 
@@ -616,8 +620,9 @@ pub fn run_game(opts: RunOptions) -> Result<(), String> {
                 EngineCommand::PlaySfx3d { name, x, z, volume } => {
                     audio.play_sfx_3d(&name, x, z, volume);
                 }
-                EngineCommand::StartBgm { gain } => audio.start_island_bgm(gain),
+                EngineCommand::StartBgm { gain, theme } => audio.start_bgm_theme(&theme, gain),
                 EngineCommand::RequestQuit => *quit_requested = true,
+                _ => {}
             }
         }
         Ok(())
@@ -1372,6 +1377,7 @@ pub fn run_game(opts: RunOptions) -> Result<(), String> {
             prop_count: scene.world.prop_count(),
             visible_chunks: scene.chunk_draws.len(),
             fps: ui.last_fps,
+            ..Default::default()
         });
         let _ = script.call_update(dt);
         process_commands(

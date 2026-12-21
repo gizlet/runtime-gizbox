@@ -122,6 +122,39 @@ impl ChunkedWorld {
         Some(prop)
     }
 
+    pub fn remove_props_by_tag(&mut self, tag: &str) -> usize {
+        let ids: Vec<PropId> = self
+            .props
+            .values()
+            .filter(|p| p.spec.interact_tag.as_deref() == Some(tag))
+            .map(|p| p.id)
+            .collect();
+        let count = ids.len();
+        for id in ids {
+            let _ = self.remove_prop(id);
+        }
+        count
+    }
+
+    /// Returns the deck height if `(x, z)` lies on top of an active `"bridge_tile"` prop.
+    pub fn bridge_height_at(&self, x: f32, z: f32) -> Option<f32> {
+        for p in self.props.values() {
+            if p.spec.prefab != "bridge_tile" {
+                continue;
+            }
+            let sc = p.spec.scale.max(0.1);
+            let dx = x - p.spec.x;
+            let dz = z - p.spec.z;
+            let (sy, cy) = (-p.spec.yaw).sin_cos();
+            let lx = dx * cy + dz * sy;
+            let lz = -dx * sy + dz * cy;
+            if lx.abs() <= 1.72 * sc && lz.abs() <= 1.38 * sc {
+                return Some(0.72 + p.spec.y_offset);
+            }
+        }
+        None
+    }
+
     pub fn damage_prop(&mut self, id: PropId, damage: i32) -> DamageOutcome {
         let Some(prop) = self.props.get_mut(&id) else {
             return DamageOutcome::NotFound;
