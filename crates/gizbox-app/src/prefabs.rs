@@ -55,7 +55,24 @@ impl PackageAssetDir {
         }
         // Extract assets/ into a per-process temp folder so gltf/cooked `.gxm` loaders work seamlessly.
         let pid = std::process::id();
-        let tmp = std::env::temp_dir().join(format!("gizbox_gbx_assets_{pid}"));
+        let base_tmp = std::env::temp_dir();
+        // Best-effort cleanup of stale extracted dirs left by prior SIGKILL/rebooted runs on Linux.
+        #[cfg(target_os = "linux")]
+        if let Ok(entries) = fs::read_dir(&base_tmp) {
+            for ent in entries.flatten() {
+                let name = ent.file_name();
+                if let Some(s) = name.to_str() {
+                    if let Some(old_pid_str) = s.strip_prefix("gizbox_gbx_assets_") {
+                        if let Ok(old_pid) = old_pid_str.parse::<u32>() {
+                            if old_pid != pid && !Path::new(&format!("/proc/{old_pid}")).exists() {
+                                let _ = fs::remove_dir_all(ent.path());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let tmp = base_tmp.join(format!("gizbox_gbx_assets_{pid}"));
         let _ = fs::remove_dir_all(&tmp);
         fs::create_dir_all(&tmp).map_err(|e| format!("create temp asset dir: {e}"))?;
         for rel in pkg.list_files() {

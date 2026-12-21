@@ -381,6 +381,17 @@ pub fn run_game(opts: RunOptions) -> Result<(), String> {
         dh = win_h as i32;
     }
     gpu.resize(dw as u32, dh as u32);
+    let caps = gpu.caps().clone();
+    println!(
+        "[gizbox] live start: quality={:?} screen={}x{} backend={:?} renderer=\"{}\" version=\"{}\" entry={}",
+        quality,
+        dw,
+        dh,
+        caps.backend,
+        caps.renderer_name,
+        caps.version_name,
+        opts.entry_path.display()
+    );
     let mut renderer = GizboxRenderer::new_with_quality(&mut gpu, quality)?;
 
     // Pre-seed common CJK + Latin glyphs so opening RPG dialogs / trade counter never stalls on V30!
@@ -1561,6 +1572,7 @@ pub fn run_game(opts: RunOptions) -> Result<(), String> {
         );
         gpu.commit();
         cpu_ms_accum += cpu_before.elapsed().as_secs_f64() * 1000.0;
+        win.swap();
 
         frame_count += 1;
         fps_frames += 1;
@@ -1572,7 +1584,11 @@ pub fn run_game(opts: RunOptions) -> Result<(), String> {
             ui.last_fps = fps;
             ui.last_draws = renderer.last_draw_calls;
             ui.last_tris = renderer.last_triangles;
-            if opts.fps_log || opts.bench_frames.is_some() || env::var("GIZBOX_FPS_LOG").is_ok() {
+            let log_fps = opts.fps_log
+                || opts.bench_frames.is_some()
+                || env::var("GIZBOX_FPS_LOG").is_ok()
+                || (handheld && frame_count <= 240);
+            if log_fps {
                 eprintln!(
                     "[gizbox] {:.1} FPS ({:.1} ms | cpu={:.1} ms) | draws={} | tris={} | chunks={} | scene={}",
                     fps,
