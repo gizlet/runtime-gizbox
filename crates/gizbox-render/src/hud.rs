@@ -27,6 +27,7 @@ pub struct HudCanvas {
     ibo: BufferId,
     verts: Vec<UiVtxPod>,
     indices: Vec<u32>,
+    batches: Vec<(TextureId, u32, u32)>,
 }
 
 impl HudCanvas {
@@ -68,6 +69,7 @@ impl HudCanvas {
             ibo,
             verts: Vec::with_capacity(2048),
             indices: Vec::with_capacity(3072),
+            batches: Vec::with_capacity(16),
         })
     }
 
@@ -86,15 +88,45 @@ impl HudCanvas {
         self.atlas.begin_frame();
         self.verts.clear();
         self.indices.clear();
+        self.batches.clear();
     }
 
-    fn push_quad(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, u0: f32, v0: f32, u1: f32, v1: f32, color: [f32; 4]) {
+    fn push_quad_tex(
+        &mut self,
+        tex: TextureId,
+        x0: f32,
+        y0: f32,
+        x1: f32,
+        y1: f32,
+        u0: f32,
+        v0: f32,
+        u1: f32,
+        v1: f32,
+        color: [f32; 4],
+    ) {
+        let start_idx = self.indices.len() as u32;
         let base = self.verts.len() as u32;
         self.verts.push(UiVtxPod(UiVertex { pos: [x0, y0], uv: [u0, v0], color }));
         self.verts.push(UiVtxPod(UiVertex { pos: [x0, y1], uv: [u0, v1], color }));
         self.verts.push(UiVtxPod(UiVertex { pos: [x1, y1], uv: [u1, v1], color }));
         self.verts.push(UiVtxPod(UiVertex { pos: [x1, y0], uv: [u1, v0], color }));
         self.indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+        if let Some(last) = self.batches.last_mut() {
+            if last.0 == tex {
+                last.2 += 6;
+                return;
+            }
+        }
+        self.batches.push((tex, start_idx, 6));
+    }
+
+    fn push_quad(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, u0: f32, v0: f32, u1: f32, v1: f32, color: [f32; 4]) {
+        self.push_quad_tex(self.tex, x0, y0, x1, y1, u0, v0, u1, v1, color);
+    }
+
+    /// Draws an arbitrary RGBA texture (PNG/JPG cover art, icons, portraits) in screen coordinates.
+    pub fn image(&mut self, tex: TextureId, x: f32, y: f32, w: f32, h: f32, tint: [f32; 4]) {
+        self.push_quad_tex(tex, x, y, x + w, y + h, 0.0, 0.0, 1.0, 1.0, tint);
     }
 
     pub fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: [f32; 4]) {
@@ -187,7 +219,7 @@ impl HudCanvas {
     }
 
     pub fn draw(&self, pass: &mut Pass<'_>, pipe_ui: PipelineId, width: u32, height: u32) {
-        if self.indices.is_empty() {
+        if self.batches.is_empty() {
             return;
         }
         pass.set_pipeline(pipe_ui);
@@ -197,13 +229,15 @@ impl HudCanvas {
                 screen: [1.0 / width.max(1) as f32, 1.0 / height.max(1) as f32, 0.0, 0.0],
             },
         );
-        pass.set_bindings(&Bindings {
-            vertex_buffers: &[self.vbo],
-            index_buffer: Some((self.ibo, IndexType::U32, 0)),
-            textures: &[self.tex],
-            ..Default::default()
-        });
-        pass.draw_indexed(0, self.indices.len() as u32, 1);
+        for &(tex, offset, count) in &self.batches {
+            pass.set_bindings(&Bindings {
+                vertex_buffers: &[self.vbo],
+                index_buffer: Some((self.ibo, IndexType::U32, 0)),
+                textures: &[tex],
+                ..Default::default()
+            });
+            pass.draw_indexed(offset, count, 1);
+        }
     }
 
     pub fn destroy(&mut self, gpu: &mut GfxDevice) {

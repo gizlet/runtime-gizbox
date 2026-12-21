@@ -725,6 +725,27 @@ impl GizboxRenderer {
         self.tex_soft_shadow
     }
 
+    /// Decodes a PNG/JPEG image from `.gbx` bytes and uploads it as a clamped UI/icon texture.
+    pub fn load_ui_texture_bytes(
+        gpu: &mut GfxDevice,
+        bytes: &[u8],
+        max_dim: u32,
+        label: &str,
+    ) -> Result<TextureId, String> {
+        let mut img = image::load_from_memory(bytes)
+            .map_err(|e| format!("decode ui image {label}: {e}"))?
+            .to_rgba8();
+        let (w, h) = img.dimensions();
+        if w > max_dim || h > max_dim {
+            let scale = (max_dim as f32 / w.max(h) as f32).min(1.0);
+            let nw = ((w as f32 * scale).round() as u32).max(1);
+            let nh = ((h as f32 * scale).round() as u32).max(1);
+            img = image::imageops::resize(&img, nw, nh, FilterType::Triangle);
+        }
+        let (fw, fh) = img.dimensions();
+        Self::upload_rgba(gpu, fw, fh, img.as_raw(), false, label)
+    }
+
     pub fn upload_rgba(
         gpu: &mut GfxDevice,
         w: u32,
@@ -1011,6 +1032,54 @@ impl GizboxRenderer {
         }
         let pods: Vec<WorldVtxPod> = vertices.iter().copied().map(WorldVtxPod).collect();
         gpu.update_buffer(mesh.vbo, slice_as_bytes(&pods));
+    }
+
+    /// Creates a pre-allocated streaming GPU mesh whose vertices AND indices can be updated per-frame
+    /// (used for P1 dynamic batching of tactics tiles, ground rings, beams, and projectiles!).
+    pub fn create_stream_mesh(
+        &self,
+        gpu: &mut GfxDevice,
+        max_verts: usize,
+        max_indices: usize,
+        label: &str,
+    ) -> Result<GpuMesh, String> {
+        let vbo = gpu.create_buffer(&BufferDesc {
+            kind: BufferKind::Vertex,
+            usage: BufferUsage::Stream,
+            size: max_verts.max(16) * std::mem::size_of::<WorldVtxPod>(),
+            data: None,
+            label,
+        })?;
+        let ibo = gpu.create_buffer(&BufferDesc {
+            kind: BufferKind::Index,
+            usage: BufferUsage::Stream,
+            size: max_indices.max(24) * std::mem::size_of::<u32>(),
+            data: None,
+            label,
+        })?;
+        Ok(GpuMesh {
+            vbo,
+            ibo,
+            index_count: 0,
+        })
+    }
+
+    /// Uploads a dynamically batched frame's vertices and indices into a streaming `GpuMesh`.
+    pub fn update_stream_mesh(
+        &self,
+        gpu: &mut GfxDevice,
+        mesh: &mut GpuMesh,
+        vertices: &[WorldVertex],
+        indices: &[u32],
+    ) {
+        if vertices.is_empty() || indices.is_empty() {
+            mesh.index_count = 0;
+            return;
+        }
+        let pods: Vec<WorldVtxPod> = vertices.iter().copied().map(WorldVtxPod).collect();
+        gpu.update_buffer(mesh.vbo, slice_as_bytes(&pods));
+        gpu.update_buffer(mesh.ibo, slice_as_bytes(indices));
+        mesh.index_count = indices.len() as u32;
     }
 
     /// Releases a GPU mesh's vertex and index buffers cleanly (used during dirty-chunk rebuilds).

@@ -40,7 +40,11 @@ pub const BUILTIN_CAST: &[CastEntry] = &[
     CastEntry { id: "boss_golem", name_zh: "黑曜石巨像",      name_en: "Obsidian Golem", role: "大型 Boss 单位",    default_weapon: "greatsword" },
     CastEntry { id: "chef",       name_zh: "寿司主厨",        name_en: "Master Chef",    role: "餐厅主厨/NPC",      default_weapon: "none" },
     CastEntry { id: "rogue",      name_zh: "夜宵游侠 · 旅人", name_en: "Night Rogue",    role: "敏捷/大胃王主角",   default_weapon: "none" },
-    CastEntry { id: "hen",        name_zh: "农场小鸡",        name_en: "Farm Hen",       role: "可爱动物单位",      default_weapon: "none" },
+    CastEntry { id: "hen",        name_zh: "农场小鸡",        name_en: "Farm Hen",       role: "温顺动物单位",      default_weapon: "none" },
+    CastEntry { id: "sheep",      name_zh: "棉绒小羊",        name_en: "Fluffy Sheep",   role: "温顺牧场动物",      default_weapon: "none" },
+    CastEntry { id: "deer",       name_zh: "林间小鹿",        name_en: "Forest Deer",    role: "机警野生动物",      default_weapon: "none" },
+    CastEntry { id: "boar",       name_zh: "丛林野猪",        name_en: "Jungle Boar",    role: "冲锋野生动物",      default_weapon: "none" },
+    CastEntry { id: "wolf",       name_zh: "深林灰狼",        name_en: "Forest Wolf",    role: "凶猛/可驯服护卫",   default_weapon: "none" },
     CastEntry { id: "plate",      name_zh: "回转寿司盘",      name_en: "Sushi Plate",    role: "可染色美食/道具盘", default_weapon: "none" },
 ];
 
@@ -330,6 +334,107 @@ pub fn build_unit_tile_mesh() -> MeshData {
     m
 }
 
+/// Sculpted fluffy miniature farm sheep (1 GPU draw!).
+pub fn build_sheep_mesh(handheld: bool) -> MeshData {
+    let seg = if handheld { 7usize } else { 11 };
+    let stk = if handheld { 5usize } else { 7 };
+    let mut m = MeshData::new();
+    let wool = [0.97, 0.95, 0.89];
+    let face = [0.24, 0.21, 0.20];
+    // Plump cloud-like wool torso + puff clusters
+    add_ellipsoid(&mut m, 0.34, 0.30, 0.44, stk, seg, wool, Mat4::translation(Vec3::new(0.0, 0.50, 0.0)), |_| 1.0);
+    add_ellipsoid(&mut m, 0.24, 0.22, 0.26, stk, seg, [0.99, 0.98, 0.94], Mat4::translation(Vec3::new(0.0, 0.62, -0.06)), |_| 1.0);
+    add_ellipsoid(&mut m, 0.14, 0.14, 0.15, 4, 6, wool, Mat4::translation(Vec3::new(0.0, 0.52, -0.42)), |_| 1.0);
+    // Cute dark head, floppy ears & wool forelock (+Z forward)
+    add_ellipsoid(&mut m, 0.16, 0.17, 0.20, stk, seg, face, Mat4::translation(Vec3::new(0.0, 0.62, 0.44)), |_| 1.0);
+    add_ellipsoid(&mut m, 0.14, 0.10, 0.12, 4, 6, wool, Mat4::translation(Vec3::new(0.0, 0.76, 0.40)), |_| 1.0);
+    for &sx in &[-0.17f32, 0.17] {
+        add_ellipsoid(&mut m, 0.08, 0.05, 0.09, 4, 5, face, Mat4::translation(Vec3::new(sx, 0.63, 0.40)), |_| 1.0);
+        add_ellipsoid(&mut m, 0.028, 0.032, 0.024, 3, 5, [1.0, 0.98, 0.94], Mat4::translation(Vec3::new(sx * 0.45, 0.66, 0.60)), |_| 1.0);
+    }
+    // 4 stubby dark hooves planted cleanly at y=0
+    for &(lx, lz) in &[(-0.15, 0.22), (0.15, 0.22), (-0.15, -0.22), (0.15, -0.22)] {
+        add_tapered_tube(&mut m, 0.0, 0.30, 0.052, 0.062, 6, 1, face, face, true, true, Mat4::translation(Vec3::new(lx, 0.0, lz)));
+    }
+    m
+}
+
+/// Sculpted graceful woodland deer with antlers & white tail (1 GPU draw!).
+pub fn build_deer_mesh(handheld: bool) -> MeshData {
+    let seg = if handheld { 7usize } else { 10 };
+    let stk = if handheld { 5usize } else { 7 };
+    let mut m = MeshData::new();
+    let coat = [0.76, 0.50, 0.28];
+    let belly = [0.95, 0.90, 0.80];
+    let hoof = [0.22, 0.16, 0.13];
+    // Slender tawny body + pale tail
+    add_ellipsoid(&mut m, 0.24, 0.24, 0.46, stk, seg, coat, Mat4::translation(Vec3::new(0.0, 0.68, 0.0)), |_| 1.0);
+    add_ellipsoid(&mut m, 0.10, 0.12, 0.10, 4, 6, belly, Mat4::translation(Vec3::new(0.0, 0.72, -0.46)), |_| 1.0);
+    // Upright graceful neck + sculpted head
+    add_tapered_tube(&mut m, 0.68, 1.08, 0.13, 0.10, seg, 1, coat, coat, false, true, Mat4::translation(Vec3::new(0.0, 0.0, 0.32)));
+    add_ellipsoid(&mut m, 0.13, 0.14, 0.22, stk, seg, coat, Mat4::translation(Vec3::new(0.0, 1.12, 0.44)), |_| 1.0);
+    add_ellipsoid(&mut m, 0.05, 0.04, 0.04, 3, 5, hoof, Mat4::translation(Vec3::new(0.0, 1.10, 0.64)), |_| 1.0);
+    // Branching cream antlers & ears
+    for &sx in &[-1.0f32, 1.0] {
+        add_beam(&mut m, Vec3::new(sx * 0.07, 1.22, 0.38), Vec3::new(sx * 0.20, 1.54, 0.34), 0.022, [0.90, 0.84, 0.72]);
+        add_beam(&mut m, Vec3::new(sx * 0.14, 1.38, 0.36), Vec3::new(sx * 0.24, 1.46, 0.46), 0.018, [0.90, 0.84, 0.72]);
+        add_ellipsoid(&mut m, 0.09, 0.045, 0.05, 4, 5, coat, Mat4::translation(Vec3::new(sx * 0.14, 1.20, 0.36)), |_| 1.0);
+    }
+    // 4 slender legs planted at y=0
+    for &(lx, lz) in &[(-0.13, 0.28), (0.13, 0.28), (-0.13, -0.28), (0.13, -0.28)] {
+        add_tapered_tube(&mut m, 0.0, 0.56, 0.040, 0.058, 6, 1, hoof, coat, true, true, Mat4::translation(Vec3::new(lx, 0.0, lz)));
+    }
+    m
+}
+
+/// Sculpted chunky wild jungle boar with twin ivory tusks (1 GPU draw!).
+pub fn build_boar_mesh(handheld: bool) -> MeshData {
+    let seg = if handheld { 7usize } else { 10 };
+    let stk = if handheld { 5usize } else { 7 };
+    let mut m = MeshData::new();
+    let fur = [0.36, 0.22, 0.15];
+    let ridge = [0.22, 0.13, 0.10];
+    let snout = [0.58, 0.40, 0.34];
+    add_ellipsoid(&mut m, 0.34, 0.30, 0.46, stk, seg, fur, Mat4::translation(Vec3::new(0.0, 0.44, 0.0)), |_| 1.0);
+    add_box(&mut m, Vec3::new(0.0, 0.72, 0.06), Vec3::new(0.11, 0.14, 0.56), ridge);
+    // Snout & curved tusks (+Z)
+    add_ellipsoid(&mut m, 0.20, 0.18, 0.22, stk, seg, fur, Mat4::translation(Vec3::new(0.0, 0.44, 0.42)), |_| 1.0);
+    add_ellipsoid(&mut m, 0.12, 0.10, 0.10, 4, 6, snout, Mat4::translation(Vec3::new(0.0, 0.40, 0.60)), |_| 1.0);
+    for &sx in &[-1.0f32, 1.0] {
+        add_beam(&mut m, Vec3::new(sx * 0.11, 0.36, 0.54), Vec3::new(sx * 0.18, 0.52, 0.64), 0.028, [0.96, 0.94, 0.84]);
+        add_ellipsoid(&mut m, 0.032, 0.032, 0.032, 3, 5, [1.0, 0.42, 0.18], Mat4::translation(Vec3::new(sx * 0.11, 0.52, 0.56)), |_| 1.0);
+    }
+    for &(lx, lz) in &[(-0.17, 0.22), (0.17, 0.22), (-0.17, -0.22), (0.17, -0.22)] {
+        add_tapered_tube(&mut m, 0.0, 0.26, 0.055, 0.070, 6, 1, ridge, fur, true, true, Mat4::translation(Vec3::new(lx, 0.0, lz)));
+    }
+    m
+}
+
+/// Sculpted sleek forest wolf with pointed ears, bushy tail & amber eyes (1 GPU draw!).
+pub fn build_wolf_mesh(handheld: bool) -> MeshData {
+    let seg = if handheld { 7usize } else { 10 };
+    let stk = if handheld { 5usize } else { 7 };
+    let mut m = MeshData::new();
+    let fur = [0.40, 0.43, 0.49];
+    let chest = [0.76, 0.78, 0.82];
+    let dark = [0.22, 0.24, 0.28];
+    // Torso + fluffy pale ruff + bushy tail
+    add_ellipsoid(&mut m, 0.24, 0.23, 0.48, stk, seg, fur, Mat4::translation(Vec3::new(0.0, 0.56, 0.0)), |_| 1.0);
+    add_ellipsoid(&mut m, 0.22, 0.22, 0.22, stk, seg, chest, Mat4::translation(Vec3::new(0.0, 0.62, 0.34)), |_| 1.0);
+    add_beam(&mut m, Vec3::new(0.0, 0.58, -0.42), Vec3::new(0.0, 0.44, -0.84), 0.085, fur);
+    // Snout, pointed ears & glowing amber eyes (+Z)
+    add_ellipsoid(&mut m, 0.17, 0.16, 0.22, stk, seg, fur, Mat4::translation(Vec3::new(0.0, 0.74, 0.48)), |_| 1.0);
+    add_ellipsoid(&mut m, 0.09, 0.08, 0.16, 4, 6, chest, Mat4::translation(Vec3::new(0.0, 0.70, 0.66)), |_| 1.0);
+    for &sx in &[-1.0f32, 1.0] {
+        add_tapered_tube(&mut m, 0.84, 1.04, 0.055, 0.012, 5, 1, fur, dark, false, true, Mat4::translation(Vec3::new(sx * 0.10, 0.0, 0.46)));
+        add_ellipsoid(&mut m, 0.032, 0.032, 0.032, 3, 5, [1.0, 0.76, 0.18], Mat4::translation(Vec3::new(sx * 0.09, 0.79, 0.62)), |_| 1.0);
+    }
+    for &(lx, lz) in &[(-0.14, 0.28), (0.14, 0.28), (-0.14, -0.28), (0.14, -0.28)] {
+        add_tapered_tube(&mut m, 0.0, 0.44, 0.045, 0.062, 6, 1, dark, fur, true, true, Mat4::translation(Vec3::new(lx, 0.0, lz)));
+    }
+    m
+}
+
 /// Shared GPU bank holding all built-in Gizlet characters, creatures, weapons, and VFX primitives.
 pub struct CastRegistry {
     pub humanoids: HashMap<String, HumanoidRig>,
@@ -337,6 +442,10 @@ pub struct CastRegistry {
     pub slime_mesh: GpuMesh,
     pub drone_mesh: GpuMesh,
     pub plate_mesh: GpuMesh,
+    pub sheep_mesh: GpuMesh,
+    pub deer_mesh: GpuMesh,
+    pub boar_mesh: GpuMesh,
+    pub wolf_mesh: GpuMesh,
     pub loot_gem_mesh: GpuMesh,
     pub loot_beam_mesh: GpuMesh,
     pub orb_mesh: GpuMesh,
@@ -344,6 +453,12 @@ pub struct CastRegistry {
     pub ring_mesh: GpuMesh,
     pub tile_mesh: GpuMesh,
     pub contact_mesh: GpuMesh,
+    // CPU primitive templates for P1 dynamic FX batching (1 draw call per color bucket!)
+    pub tile_cpu: MeshData,
+    pub ring_cpu: MeshData,
+    pub beam_cpu: MeshData,
+    pub loot_beam_cpu: MeshData,
+    pub orb_cpu: MeshData,
 }
 
 impl CastRegistry {
@@ -386,12 +501,21 @@ impl CastRegistry {
         let slime_mesh = renderer.upload_mesh(gpu, &build_slime_mesh(handheld), "cast_slime")?;
         let drone_mesh = renderer.upload_mesh(gpu, &build_drone_mesh(handheld), "cast_drone")?;
         let plate_mesh = renderer.upload_mesh(gpu, &build_plate_mesh(handheld), "cast_plate")?;
+        let sheep_mesh = renderer.upload_mesh(gpu, &build_sheep_mesh(handheld), "cast_sheep")?;
+        let deer_mesh = renderer.upload_mesh(gpu, &build_deer_mesh(handheld), "cast_deer")?;
+        let boar_mesh = renderer.upload_mesh(gpu, &build_boar_mesh(handheld), "cast_boar")?;
+        let wolf_mesh = renderer.upload_mesh(gpu, &build_wolf_mesh(handheld), "cast_wolf")?;
         let loot_gem_mesh = renderer.upload_mesh(gpu, &build_loot_gem_mesh(), "cast_loot_gem")?;
-        let loot_beam_mesh = renderer.upload_mesh(gpu, &build_pillar_beam_mesh(), "cast_loot_beam")?;
-        let orb_mesh = renderer.upload_mesh(gpu, &build_projectile_orb_mesh(handheld), "cast_orb")?;
-        let beam_mesh = renderer.upload_mesh(gpu, &build_unit_beam_mesh(), "cast_beam")?;
-        let ring_mesh = renderer.upload_mesh(gpu, &build_unit_ring_mesh(if handheld { 20 } else { 28 }), "cast_ring")?;
-        let tile_mesh = renderer.upload_mesh(gpu, &build_unit_tile_mesh(), "cast_tile")?;
+        let loot_beam_cpu = build_pillar_beam_mesh();
+        let orb_cpu = build_projectile_orb_mesh(handheld);
+        let beam_cpu = build_unit_beam_mesh();
+        let ring_cpu = build_unit_ring_mesh(if handheld { 16 } else { 24 });
+        let tile_cpu = build_unit_tile_mesh();
+        let loot_beam_mesh = renderer.upload_mesh(gpu, &loot_beam_cpu, "cast_loot_beam")?;
+        let orb_mesh = renderer.upload_mesh(gpu, &orb_cpu, "cast_orb")?;
+        let beam_mesh = renderer.upload_mesh(gpu, &beam_cpu, "cast_beam")?;
+        let ring_mesh = renderer.upload_mesh(gpu, &ring_cpu, "cast_ring")?;
+        let tile_mesh = renderer.upload_mesh(gpu, &tile_cpu, "cast_tile")?;
         let contact_mesh = renderer.upload_mesh(gpu, &build_contact_disc(1.0), "cast_contact")?;
 
         Ok(Self {
@@ -400,6 +524,10 @@ impl CastRegistry {
             slime_mesh,
             drone_mesh,
             plate_mesh,
+            sheep_mesh,
+            deer_mesh,
+            boar_mesh,
+            wolf_mesh,
             loot_gem_mesh,
             loot_beam_mesh,
             orb_mesh,
@@ -407,6 +535,11 @@ impl CastRegistry {
             ring_mesh,
             tile_mesh,
             contact_mesh,
+            tile_cpu,
+            ring_cpu,
+            beam_cpu,
+            loot_beam_cpu,
+            orb_cpu,
         })
     }
 

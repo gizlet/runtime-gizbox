@@ -26,8 +26,9 @@
   ],
   "props": [
     { "prefab": "hut", "x": 11.55, "z": -4.35, "yaw": -0.82, "scale": 1.0, "collider_radius": 0.0, "cutaway": true },
-    { "prefab": "tent", "x": 10.35, "z": 1.55, "yaw": -0.92, "scale": 1.0, "collider_radius": 1.45, "cutaway": true },
-    { "prefab": "campfire", "x": 4.35, "z": 2.25, "yaw": 0.0, "scale": 1.0, "collider_radius": 1.05, "interact_tag": "campfire", "interact_label": "烤火取暖 / 切时辰" },
+    { "prefab": "tent", "x": 10.35, "z": 1.55, "yaw": -0.92, "scale": 1.0, "collider_radius": 1.45, "cutaway": true, "interact_tag": "tent_sleep", "interact_label": "进帐篷睡觉(进入次日)" },
+    { "prefab": "assets/models/animal_barn.glb", "x": 4.55, "z": 1.05, "yaw": 0.45, "scale": 1.0, "collider_radius": 0.88, "interact_tag": "animal_barn", "interact_label": "牧场草料棚(收取产出)" },
+    { "prefab": "campfire", "x": 3.55, "z": 3.25, "yaw": 0.0, "scale": 1.0, "collider_radius": 1.05, "interact_tag": "campfire", "interact_label": "篝火取暖 / 切时辰" },
     { "prefab": "jetty", "x": 6.85, "z": -8.85, "yaw": 0.88, "scale": 1.0, "collider_radius": 0.72 },
     { "prefab": "notice_board", "x": 2.55, "z": 4.35, "yaw": 0.35, "scale": 1.0, "collider_radius": 0.55, "interact_tag": "notice", "interact_label": "查看海岛生存指南" },
 
@@ -92,12 +93,13 @@
     { "prefab": "boulder", "x": 2.35, "z": -5.35, "yaw": 2.1, "scale": 0.66, "variant": 0, "collider_radius": 0.52 },
     { "prefab": "boulder", "x": 3.85, "z": -9.45, "yaw": 1.4, "scale": 0.76, "variant": 1, "collider_radius": 0.58 },
 
-    { "prefab": "shrub", "x": 13.2, "z": -7.2, "yaw": 0.6, "scale": 1.0, "variant": 0 },
-    { "prefab": "shrub", "x": 14.4, "z": -3.4, "yaw": 1.9, "scale": 1.05, "variant": 1 },
-    { "prefab": "shrub", "x": 13.6, "z": -0.8, "yaw": 2.4, "scale": 0.96, "variant": 2 },
-    { "prefab": "shrub", "x": 13.2, "z": 3.2, "yaw": 0.3, "scale": 1.04, "variant": 0 },
-    { "prefab": "shrub", "x": 11.6, "z": 6.4, "yaw": 1.4, "scale": 1.0, "variant": 1 },
-    { "prefab": "shrub", "x": 9.8, "z": 7.8, "yaw": 2.8, "scale": 0.92, "variant": 2 },
+    { "prefab": "shrub", "x": 13.2, "z": -7.2, "yaw": 0.6, "scale": 1.0, "variant": 0, "interact_tag": "berry_bush", "interact_label": "采摘野生浆果" },
+    { "prefab": "shrub", "x": 14.4, "z": -3.4, "yaw": 1.9, "scale": 1.05, "variant": 1, "interact_tag": "berry_bush", "interact_label": "采摘野生浆果" },
+    { "prefab": "shrub", "x": 13.6, "z": -0.8, "yaw": 2.4, "scale": 0.96, "variant": 2, "interact_tag": "berry_bush", "interact_label": "采摘野生浆果" },
+    { "prefab": "shrub", "x": 13.2, "z": 3.2, "yaw": 0.3, "scale": 1.04, "variant": 0, "interact_tag": "berry_bush", "interact_label": "采摘野生浆果" },
+    { "prefab": "shrub", "x": 11.6, "z": 6.4, "yaw": 1.4, "scale": 1.0, "variant": 1, "interact_tag": "berry_bush", "interact_label": "采摘野生浆果" },
+    { "prefab": "shrub", "x": 9.8, "z": 7.8, "yaw": 2.8, "scale": 0.92, "variant": 2, "interact_tag": "berry_bush", "interact_label": "采摘野生浆果" },
+    { "prefab": "shrub", "x": 1.4, "z": 5.4, "yaw": 1.1, "scale": 0.95, "variant": 0, "interact_tag": "berry_bush", "interact_label": "采摘海边浆果" },
 
     { "prefab": "calathea", "x": 9.8, "z": -6.4, "yaw": 0.5, "scale": 1.0, "variant": 0 },
     { "prefab": "calathea", "x": 12.4, "z": -1.8, "yaw": 1.7, "scale": 1.05, "variant": 1 },

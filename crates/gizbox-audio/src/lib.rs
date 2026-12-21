@@ -4,7 +4,7 @@
 //! - Background-thread decoding for `.wav` / `.ogg` clips from `.gbx` packages (zero ALSA/decode stalls on V30!)
 //! - 3D distance attenuation & gentle stereo panning
 
-use game_kit_host::audio::{decode_wav_pcm, AudioClip, AudioMixer, PcmSource, OUTPUT_SAMPLE_RATE};
+use game_kit_host::audio::{decode_audio_auto, decode_wav_pcm, AudioClip, AudioMixer, PcmSource, OUTPUT_SAMPLE_RATE};
 use game_kit_host::sdl::SdlWindow;
 use std::collections::HashMap;
 use std::sync::{
@@ -279,6 +279,39 @@ impl PcmSource for ThemeBgmSource {
     }
 }
 
+/// Seamless looping `PcmSource` playing any custom decoded `.ogg` / `.wav` BGM track from a `.gbx` package.
+struct LoopingClipSource {
+    clip: Arc<AudioClip>,
+    pos: usize,
+    label: String,
+}
+
+impl PcmSource for LoopingClipSource {
+    fn read_stereo_i16(&mut self, out: &mut [i16]) -> usize {
+        let len = self.clip.samples.len();
+        if len < 2 {
+            out.fill(0);
+            return out.len();
+        }
+        for s in out.iter_mut() {
+            *s = self.clip.samples[self.pos];
+            self.pos += 1;
+            if self.pos >= len {
+                self.pos = 0;
+            }
+        }
+        out.len()
+    }
+
+    fn is_finished(&self) -> bool {
+        false
+    }
+
+    fn current_label(&self) -> Option<String> {
+        Some(self.label.clone())
+    }
+}
+
 /// High-level audio manager for `runtime-gizbox`.
 pub struct AudioSystem {
     mixer: AudioMixer,
@@ -334,12 +367,32 @@ impl AudioSystem {
     }
 
     pub fn start_bgm_theme(&mut self, theme: &str, gain: f32) {
-        if self.bgm_started {
-            return;
-        }
         self.bgm_started = true;
         let src = ThemeBgmSource::new(theme, Arc::clone(&self.params));
         self.mixer.play_music_source(Box::new(src), gain.clamp(0.0, 1.0), 1.0, None);
+    }
+
+    /// Decodes a custom `.ogg` (Ogg Vorbis) or `.wav` (RIFF PCM) track from `.gbx` bytes and streams it as looping BGM.
+    pub fn start_bgm_bytes(&mut self, label: &str, bytes: &[u8], gain: f32) -> Result<(), String> {
+        let clip = Arc::new(decode_audio_auto(bytes)?);
+        self.bgm_started = true;
+        let src = LoopingClipSource {
+            clip,
+            pos: 0,
+            label: label.to_string(),
+        };
+        self.mixer.play_music_source(Box::new(src), gain.clamp(0.0, 1.0), 1.0, None);
+        Ok(())
+    }
+
+    /// Decodes (once, cached by `key`) and plays a custom `.ogg` or `.wav` SFX clip from `.gbx` bytes.
+    pub fn play_sfx_bytes(&mut self, key: &str, bytes: &[u8], volume: f32) -> Result<(), String> {
+        if !self.synth_clips.contains_key(key) {
+            let clip = decode_audio_auto(bytes)?;
+            self.synth_clips.insert(key.to_string(), clip);
+        }
+        self.play_sfx(key, volume);
+        Ok(())
     }
 
     pub fn set_listener(&mut self, x: f32, z: f32, campfire_prox: f32, surf_prox: f32, night: f32) {
@@ -412,6 +465,11 @@ impl AudioSystem {
         self.synth_clips.insert("gulp".into(), synth_chord(&[440.0, 659.25], 0.14, 0.44));
         self.synth_clips.insert("combo".into(), synth_chord(&[587.33, 783.99, 1046.5], 0.20, 0.48));
         self.synth_clips.insert("alarm".into(), synth_tone(880.0, 620.0, 0.16, 0.46, false));
+        // Nature, Animal Taming & Homestead SFX
+        self.synth_clips.insert("tame".into(), synth_chord(&[523.25, 659.25, 783.99, 1046.5, 1318.5], 0.42, 0.50));
+        self.synth_clips.insert("sheep".into(), synth_tone(330.0, 390.0, 0.22, 0.34, false));
+        self.synth_clips.insert("wolf".into(), synth_tone(240.0, 145.0, 0.28, 0.44, true));
+        self.synth_clips.insert("sleep".into(), synth_chord(&[261.63, 329.63, 392.0, 493.88], 0.55, 0.38));
     }
 }
 

@@ -351,7 +351,7 @@ mod tests {
         assert!(!cove.props.is_empty());
         assert!(!hut.props.is_empty());
 
-        // Execute main.lua through init, merchant dialog, arithmetic trade, and camp building
+        // Execute main.lua through title screen -> start -> gameplay -> build menu -> arithmetic trade!
         let save_dir = std::env::temp_dir().join("gizbox_example_test_save");
         let _ = std::fs::remove_dir_all(&save_dir);
         let rt = ScriptRuntime::new(SaveStore::new(&save_dir)).unwrap();
@@ -360,18 +360,26 @@ mod tests {
         rt.call_init().unwrap();
         assert!(!rt.drain_commands().is_empty());
 
-        rt.call_interact("npc", 1, "merchant", 5.55, -7.35).unwrap();
+        // Frame 1 renders custom Title Cover; pressing A enters live Shelter Cove!
+        let mut snap = gizbox::script::ScriptSnapshot {
+            screen_w: 640,
+            screen_h: 480,
+            ..Default::default()
+        };
+        snap.players[0].a_pressed = true;
+        rt.set_snapshot(snap);
+        rt.call_update(1.0 / 30.0).unwrap();
+        assert!(!rt.drain_commands().is_empty());
+
+        rt.call_update(1.0 / 30.0).unwrap();
         assert!(!rt.drain_commands().is_empty());
 
         rt.call_ui_event(&UiEvent::TradeSubmit {
-            trade_id: "order_1".into(),
-            paid: 27,
-            expected: 27,
+            trade_id: "z1".into(),
+            paid: 17,
+            expected: 17,
         })
         .unwrap();
-        assert!(!rt.drain_commands().is_empty());
-
-        rt.call_menu_button().unwrap();
         assert!(!rt.drain_commands().is_empty());
         let _ = std::fs::remove_dir_all(&save_dir);
     }

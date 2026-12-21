@@ -1,4 +1,4 @@
-# Gizbox Creator Guide (`runtime-gizbox` v0.4)
+# Gizbox Creator Guide (`runtime-gizbox` v1.0)
 
 Build true-3D 2.5D games for Desktop (macOS / Linux) and **Gizlet OS ARM64 handhelds (R36S V30 `640×480 @ 30 FPS`)** using **pure JSON + Lua 5.4** — zero Rust/C++ compilation needed!
 
@@ -86,8 +86,13 @@ Just like Nintendo's shared cast, every `.gbx` game can immediately spawn any of
 | `boss_golem` | 黑曜石巨像 | Large Boss Guardian | `greatsword` |
 | `chef` | 寿司主厨 | Sushi Chef / Kitchen NPC (white toque!) | `none` |
 | `rogue` | 夜宵游侠 · 旅人 | Hooded Agile / Eater Hero | `none` |
-| `hen` | 农场小鸡 | Roaming Farm Hen | `none` |
+| `hen` | 农场小鸡 | Tameable Farm Hen | `none` |
+| `sheep` | 棉绒小羊 | Fluffy Tameable Pasture Sheep | `none` |
+| `deer` | 林间小鹿 | Shy Woodland Antlered Deer | `none` |
+| `boar` | 丛林野猪 | Wild Charging Jungle Boar (tameable with bait) | `none` |
+| `wolf` | 深林灰狼 | Fierce Guardian Forest Wolf (tameable with bait) | `none` |
 | `plate` | 回转寿司盘 | Sculpted Glazed Ceramic Sushi Plate (tintable) | `none` |
+| `assets/models/*.glb` | 自定义 3D 模型 | Any custom glTF 2.0 / GLB prop or actor inside `.gbx`! | `none` |
 
 **Swappable hand weapons (`gbx.actor.set_weapon(id, name)`):**
 `none`, `axe`, `staff`, `sword`, `greatsword`, `blaster`, `shotgun`, `laser`, `wrench`.
@@ -131,6 +136,7 @@ Just like Nintendo's shared cast, every `.gbx` game can immediately spawn any of
 - `gbx.actor.move_toward(id, tx, tz, speed, dt)`
 - `gbx.actor.set_pos(id, x, z, yaw)` / `set_weapon(id, w)` / `set_model(id, m)` / `set_hp(id, hp, max_hp)` / `set_color(id, r, g, b)` / `set_label(id, text)` / `set_anim(id, speed_blend, swing_t, flash_t)` / `set_scale_xyz(id, sx, sy, sz)` / `set_y_offset(id, y_off)`
 - `gbx.world.height_at(x, z)` — synchronous 3D terrain elevation lookup (for Tactics High Ground / chasm detection!).
+- `gbx.world.nearest_prop(x, z, max_dist, tag_or_nil)` — synchronous lookup of the closest interactable world prop (trees, berry bushes, tents, custom `.glb` barns, chests!).
 - `gbx.actor.damage(id, amount, kx, kz, is_crit)`
 
 ### Combat & Projectiles (`gbx.combat`)
@@ -148,10 +154,14 @@ Just like Nintendo's shared cast, every `.gbx` game can immediately spawn any of
 - `gbx.camera.set(x, y, z, distance, pitch_deg, yaw)`
 - `gbx.camera.follow_pair(x1, z1, x2, z2, min_dist, max_dist)` — auto-zooms to keep 2 co-op heroes in frame!
 
-### UI, Audio & Save (`gbx.ui`, `gbx.audio`, `gbx.save`)
+### UI, Custom 2D Canvas, Custom Audio & Save (`gbx.ui`, `gbx.audio`, `gbx.save`)
+- `gbx.ui.screen_size()` -> `(w, h)` current framebuffer dimensions (`640×480` on V30 handheld).
+- `gbx.ui.draw_image(path, x, y, w, h, alpha)` — draws any custom PNG/JPG inside `.gbx` (Title Cover Art, custom portraits, icons).
+- `gbx.ui.draw_panel(x, y, w, h, bg_rgba, border_rgba, border_w)` / `gbx.ui.draw_rect(x, y, w, h, r, g, b, a)` / `gbx.ui.draw_text(x, y, size, text, r, g, b, a, centered)` — immediate-mode custom 2D UI drawing!
 - `gbx.ui.set_hud({ custom_left, hp, max_hp, mp, max_mp, hp2, max_hp2, p1_label, p2_label, boss_name, boss_hp, boss_max_hp, skills, banner, time_label, prompt_hint })`
 - `gbx.ui.toast(text, secs)` / `gbx.ui.popup(x, y, z, text, r, g, b)` / `gbx.ui.show_dialog(...)` / `gbx.ui.open_menu(...)` / `gbx.ui.open_trade(...)`
-- `gbx.audio.start_bgm(gain, theme)` / `gbx.audio.play_sfx(name, vol)` (presets: `slash`, `whirlwind`, `fireball`, `gun`, `shotgun`, `laser`, `hit`, `crit`, `hurt`, `dash`, `loot`, `plate`, `bridge`, `victory`, `gameover`, `coin`, `chop`, `build`, `portal`, `tile_move`, `turn_start`, `eat`, `gulp`, `combo`, `alarm`)
+- `gbx.audio.play_bgm_file(path, gain)` / `gbx.audio.play_sfx_file(path, vol)` — stream custom `.ogg` (Ogg Vorbis) or `.wav` audio straight from `.gbx`!
+- `gbx.audio.start_bgm(gain, theme)` / `gbx.audio.play_sfx(name, vol)` (presets: `slash`, `whirlwind`, `fireball`, `gun`, `shotgun`, `laser`, `hit`, `crit`, `hurt`, `dash`, `loot`, `plate`, `bridge`, `victory`, `gameover`, `coin`, `chop`, `build`, `portal`, `tile_move`, `turn_start`, `eat`, `gulp`, `combo`, `alarm`, `tame`, `sheep`, `wolf`, `sleep`)
 - `gbx.save.write(slot, lua_table)` / `gbx.save.read(slot)` / `gbx.save.exists(slot)`
 
 ---

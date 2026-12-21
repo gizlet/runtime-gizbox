@@ -11,6 +11,7 @@ use gizbox::meshes;
 use gizbox::render::{DrawItem, GizboxRenderer, GpuMesh, MaterialKind, QualityProfile};
 use gizbox::world::{ChunkCoord, ChunkedWorld, WorldSpec};
 use gizbox::StaticBatcher;
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -167,6 +168,7 @@ pub struct PrefabLibrary {
     pub paper_lantern_glow_m: MeshData,
     pub tatami_mat_m: MeshData,
     pub tactics_cover_m: MeshData,
+    pub custom_models: HashMap<String, GltfModel>,
     pub boat_mesh: GpuMesh,
     pub hen_mesh: GpuMesh,
     pub billboard_mesh: GpuMesh,
@@ -576,12 +578,49 @@ impl PrefabLibrary {
             paper_lantern_glow_m,
             tatami_mat_m,
             tactics_cover_m,
+            custom_models: HashMap::new(),
             boat_mesh,
             hen_mesh,
             billboard_mesh,
             wisp_tex,
             charm_mesh,
         })
+    }
+
+    /// Loads (once, cached by `rel_path`) any custom `.glb`/`.gltf` model inside a `.gbx` package!
+    pub fn ensure_custom_gltf(
+        &mut self,
+        gpu: &mut GfxDevice,
+        renderer: &GizboxRenderer,
+        pkg_root: &Path,
+        rel_path: &str,
+    ) -> Option<&GltfModel> {
+        if self.custom_models.contains_key(rel_path) {
+            return self.custom_models.get(rel_path);
+        }
+        if rel_path.contains("..") || rel_path.starts_with('/') || rel_path.starts_with('\\') {
+            return None;
+        }
+        let candidates = [
+            pkg_root.join(rel_path),
+            pkg_root.join("assets").join(rel_path),
+            pkg_root.join("assets/models").join(rel_path),
+        ];
+        let found = candidates.into_iter().find(|p| p.is_file())?;
+        let opts = GltfLoadOptions {
+            max_tex_dim: if self.handheld { 256 } else { 512 },
+            wind_sway_from_y: None,
+            bake_scale: 1.0,
+            center_xz: true,
+            max_part_tris: if self.handheld { 280 } else { 1500 },
+            ..Default::default()
+        };
+        if let Ok(model) = load_gltf_model(gpu, renderer, &found, opts) {
+            self.custom_models.insert(rel_path.to_string(), model);
+            self.custom_models.get(rel_path)
+        } else {
+            None
+        }
     }
 }
 
@@ -1129,10 +1168,15 @@ pub fn bake_chunk_draws(
                 let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
                 batcher.push(&lib.tactics_cover_m, m, MaterialKind::Rock, None, None, [1.0; 4], 0.86, 0.0, 0.85, 0.0, 0.0, 0.0, false, true, gy, [0.0; 3], 0.0, 0.0);
             }
-            _ => {
-                // Unknown prefab gracefully falls back to a wooden crate so external scenes never crash!
-                let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
-                batcher.push(&lib.crate_lite_m, m, MaterialKind::Planks, None, None, [1.0; 4], 0.84, 0.0, 0.85, 0.0, 0.0, 0.0, false, false, gy, [0.0; 3], 0.0, 0.0);
+            other => {
+                if let Some(cm) = lib.custom_models.get(other) {
+                    let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
+                    cm.batch_into(&mut batcher, m, gy, [1.0; 3], 0.0, !handheld, [0.0; 3], 0.0, occ);
+                } else {
+                    // Unknown prefab gracefully falls back to a wooden crate so external scenes never crash!
+                    let m = Mat4::trs(pos, s.yaw, 0.0, 0.0, Vec3::new(sc, sc, sc));
+                    batcher.push(&lib.crate_lite_m, m, MaterialKind::Planks, None, None, [1.0; 4], 0.84, 0.0, 0.85, 0.0, 0.0, 0.0, false, false, gy, [0.0; 3], 0.0, 0.0);
+                }
             }
         }
     }

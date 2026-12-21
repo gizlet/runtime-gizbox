@@ -61,6 +61,18 @@ pub struct ActorSnap {
     pub weapon: String,
 }
 
+/// Read-only snapshot of an interactable world prop exposed to Lua (`gbx.world.nearest_prop`).
+#[derive(Clone, Debug)]
+pub struct PropSnap {
+    pub id: u64,
+    pub prefab: String,
+    pub tag: String,
+    pub label: String,
+    pub x: f32,
+    pub z: f32,
+    pub hp: i32,
+}
+
 /// Read-only per-frame engine snapshot exposed to Lua scripts via `gbx.state()`, `gbx.input.*`, `gbx.actor.*`.
 #[derive(Clone, Debug, Default)]
 pub struct ScriptSnapshot {
@@ -76,8 +88,11 @@ pub struct ScriptSnapshot {
     pub sim_time: f32,
     pub pad_count: usize,
     pub coop_shared: bool,
+    pub screen_w: u32,
+    pub screen_h: u32,
     pub players: [PlayerInputSnap; 2],
     pub actors: Vec<ActorSnap>,
+    pub props: Vec<PropSnap>,
 }
 
 /// Specification for spawning a dynamic actor via `gbx.actor.spawn({...})`.
@@ -337,6 +352,47 @@ pub enum EngineCommand {
         gain: f32,
         theme: String,
     },
+    PlayBgmFile {
+        path: String,
+        gain: f32,
+    },
+    PlaySfxFile {
+        path: String,
+        volume: f32,
+    },
+    // P0 Free-Form Immediate 2D Canvas & Custom Image UI Commands
+    UiDrawRect {
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        color: [f32; 4],
+    },
+    UiDrawPanel {
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        bg: [f32; 4],
+        border: [f32; 4],
+        border_w: f32,
+    },
+    UiDrawText {
+        x: f32,
+        y: f32,
+        size: f32,
+        text: String,
+        color: [f32; 4],
+        centered: bool,
+    },
+    UiDrawImage {
+        path: String,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        alpha: f32,
+    },
     RequestQuit,
 }
 
@@ -356,7 +412,11 @@ const CAST_LIST_META: &[(&str, &str, &str, &str)] = &[
     ("boss_golem", "黑曜石巨像", "大型 Boss 单位", "greatsword"),
     ("chef", "寿司主厨", "餐厅主厨/NPC", "none"),
     ("rogue", "夜宵游侠 · 旅人", "敏捷/大胃王主角", "none"),
-    ("hen", "农场小鸡", "可爱动物单位", "none"),
+    ("hen", "农场小鸡", "温顺动物单位", "none"),
+    ("sheep", "棉绒小羊", "温顺牧场动物", "none"),
+    ("deer", "林间小鹿", "机警野生动物", "none"),
+    ("boar", "丛林野猪", "冲锋野生动物", "none"),
+    ("wolf", "深林灰狼", "凶猛/可驯服护卫", "none"),
     ("plate", "回转寿司盘", "可染色美食/道具盘", "none"),
 ];
 
@@ -1225,6 +1285,44 @@ impl ScriptRuntime {
                 lua.create_function(move |_, (x, z): (f32, f32)| Ok((hf_cb.borrow())(x, z)))?,
             )?;
         }
+        {
+            let snap = Rc::clone(snapshot);
+            world.set(
+                "nearest_prop",
+                lua.create_function(
+                    move |lua, (x, z, max_dist, tag_filter): (f32, f32, Option<f32>, Option<String>)| {
+                        let s = snap.borrow();
+                        let md = max_dist.unwrap_or(2.8);
+                        let mut best: Option<(&PropSnap, f32)> = None;
+                        for p in &s.props {
+                            if let Some(ref tf) = tag_filter {
+                                if &p.tag != tf {
+                                    continue;
+                                }
+                            }
+                            let d = (p.x - x).hypot(p.z - z);
+                            if d <= md && best.as_ref().is_none_or(|(_, bd)| d < *bd) {
+                                best = Some((p, d));
+                            }
+                        }
+                        if let Some((p, d)) = best {
+                            let t = lua.create_table()?;
+                            t.set("id", p.id)?;
+                            t.set("prefab", p.prefab.as_str())?;
+                            t.set("tag", p.tag.as_str())?;
+                            t.set("label", p.label.as_str())?;
+                            t.set("x", p.x)?;
+                            t.set("z", p.z)?;
+                            t.set("hp", p.hp)?;
+                            t.set("dist", d)?;
+                            Ok(Value::Table(t))
+                        } else {
+                            Ok(Value::Nil)
+                        }
+                    },
+                )?,
+            )?;
+        }
         gbx.set("world", world)?;
 
         // gbx.entity.* (backward-compatible companion anim hook)
@@ -1445,6 +1543,100 @@ impl ScriptRuntime {
                 )?,
             )?;
         }
+        {
+            let snap = Rc::clone(snapshot);
+            ui.set(
+                "screen_size",
+                lua.create_function(move |_, ()| {
+                    let s = snap.borrow();
+                    Ok((s.screen_w.max(640), s.screen_h.max(480)))
+                })?,
+            )?;
+        }
+        {
+            let q = Rc::clone(commands);
+            ui.set(
+                "draw_rect",
+                lua.create_function(
+                    move |_, (x, y, w, h, r, g, b, a): (f32, f32, f32, f32, f32, f32, f32, Option<f32>)| {
+                        q.borrow_mut().push(EngineCommand::UiDrawRect {
+                            x,
+                            y,
+                            w,
+                            h,
+                            color: [r, g, b, a.unwrap_or(1.0)],
+                        });
+                        Ok(())
+                    },
+                )?,
+            )?;
+        }
+        {
+            let q = Rc::clone(commands);
+            ui.set(
+                "draw_panel",
+                lua.create_function(
+                    move |_, (x, y, w, h, bg, border, border_w): (f32, f32, f32, f32, Option<Table>, Option<Table>, Option<f32>)| {
+                        let read4 = |t: Option<Table>, def: [f32; 4]| -> [f32; 4] {
+                            t.map(|tb| [
+                                tb.get(1).unwrap_or(def[0]),
+                                tb.get(2).unwrap_or(def[1]),
+                                tb.get(3).unwrap_or(def[2]),
+                                tb.get(4).unwrap_or(def[3]),
+                            ]).unwrap_or(def)
+                        };
+                        q.borrow_mut().push(EngineCommand::UiDrawPanel {
+                            x,
+                            y,
+                            w,
+                            h,
+                            bg: read4(bg, [0.035, 0.115, 0.130, 0.88]),
+                            border: read4(border, [0.92, 0.82, 0.56, 0.85]),
+                            border_w: border_w.unwrap_or(1.5),
+                        });
+                        Ok(())
+                    },
+                )?,
+            )?;
+        }
+        {
+            let q = Rc::clone(commands);
+            ui.set(
+                "draw_text",
+                lua.create_function(
+                    move |_, (x, y, size, text, r, g, b, a, centered): (f32, f32, f32, String, Option<f32>, Option<f32>, Option<f32>, Option<f32>, Option<bool>)| {
+                        q.borrow_mut().push(EngineCommand::UiDrawText {
+                            x,
+                            y,
+                            size,
+                            text,
+                            color: [r.unwrap_or(1.0), g.unwrap_or(0.98), b.unwrap_or(0.92), a.unwrap_or(1.0)],
+                            centered: centered.unwrap_or(false),
+                        });
+                        Ok(())
+                    },
+                )?,
+            )?;
+        }
+        {
+            let q = Rc::clone(commands);
+            ui.set(
+                "draw_image",
+                lua.create_function(
+                    move |_, (path, x, y, w, h, alpha): (String, f32, f32, f32, f32, Option<f32>)| {
+                        q.borrow_mut().push(EngineCommand::UiDrawImage {
+                            path,
+                            x,
+                            y,
+                            w,
+                            h,
+                            alpha: alpha.unwrap_or(1.0),
+                        });
+                        Ok(())
+                    },
+                )?,
+            )?;
+        }
         gbx.set("ui", ui)?;
 
         // gbx.audio.*
@@ -1485,6 +1677,32 @@ impl ScriptRuntime {
                         x,
                         z,
                         volume: vol.unwrap_or(0.9),
+                    });
+                    Ok(())
+                })?,
+            )?;
+        }
+        {
+            let q = Rc::clone(commands);
+            audio.set(
+                "play_bgm_file",
+                lua.create_function(move |_, (path, gain): (String, Option<f32>)| {
+                    q.borrow_mut().push(EngineCommand::PlayBgmFile {
+                        path,
+                        gain: gain.unwrap_or(0.55),
+                    });
+                    Ok(())
+                })?,
+            )?;
+        }
+        {
+            let q = Rc::clone(commands);
+            audio.set(
+                "play_sfx_file",
+                lua.create_function(move |_, (path, vol): (String, Option<f32>)| {
+                    q.borrow_mut().push(EngineCommand::PlaySfxFile {
+                        path,
+                        volume: vol.unwrap_or(0.85),
                     });
                     Ok(())
                 })?,

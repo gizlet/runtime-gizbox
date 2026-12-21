@@ -16,8 +16,8 @@ use std::time::{Duration, Instant};
 
 use gizbox::anim::{generate_island_fox_glb, SkeletonInstance, SkinnedModel};
 use gizbox::audio::AudioSystem;
-use gizbox::core::{hash2, Frustum, GbxPackage, Heightfield, IsoCamera, Mat4, Vec2, Vec3, WorldVertex};
-use gizbox::gfx::{BackendPreference, GfxDevice, RenderTargetDesc, SamplerDesc};
+use gizbox::core::{hash2, Frustum, GbxPackage, Heightfield, IsoCamera, Mat4, MeshData, Vec2, Vec3, WorldVertex};
+use gizbox::gfx::{BackendPreference, GfxDevice, RenderTargetDesc, SamplerDesc, TextureId};
 use gizbox::host::input::{Button, InputHost};
 use gizbox::host::sdl::{
     SdlEvent, WindowConfig, SCANCODE_A, SCANCODE_D, SCANCODE_DOWN, SCANCODE_E, SCANCODE_I,
@@ -26,10 +26,10 @@ use gizbox::host::sdl::{
     SCANCODE_W,
 };
 use gizbox::render::{
-    DrawItem, GizboxRenderer, LightingState, MaterialKind, Particle, PointLight, QualityProfile,
+    DrawItem, GizboxRenderer, GpuMesh, LightingState, MaterialKind, Particle, PointLight, QualityProfile,
 };
 use gizbox::script::{
-    ActorSnap, EngineCommand, PlayerInputSnap, SaveStore, ScriptRuntime, ScriptSnapshot,
+    ActorSnap, EngineCommand, PlayerInputSnap, PropSnap, SaveStore, ScriptRuntime, ScriptSnapshot,
 };
 use gizbox::ui::{MinimapDot, UiInput, UiSystem, WorldBadge};
 use gizbox::world::{ChunkCoord, ChunkedWorld, NavGrid, PropSpec, TriggerSystem, WorldSpec};
@@ -124,6 +124,139 @@ struct FrameLootBeam {
     height: f32,
 }
 
+enum CustomUiDraw {
+    Rect { x: f32, y: f32, w: f32, h: f32, color: [f32; 4] },
+    Panel { x: f32, y: f32, w: f32, h: f32, bg: [f32; 4], border: [f32; 4], border_w: f32 },
+    Text { x: f32, y: f32, size: f32, text: String, color: [f32; 4], centered: bool },
+    Image { path: String, x: f32, y: f32, w: f32, h: f32, alpha: f32 },
+}
+
+/// P1 Dynamic FX Batcher: collapses dozens of tiles, rings, beams, loot pillars & projectiles
+/// into 1 GPU draw call per unique emissive color bucket (zero per-frame GPU buffer allocs!).
+const FX_POOL_BUCKETS: usize = 8;
+const FX_BUCKET_MAX_VERTS: usize = 3072;
+const FX_BUCKET_MAX_INDICES: usize = 9216;
+
+struct FxBucket {
+    key: ([u8; 3], bool),
+    color: [f32; 3],
+    emissive_strength: f32,
+    double_sided: bool,
+    verts: Vec<WorldVertex>,
+    indices: Vec<u32>,
+}
+
+struct DynamicFxPool {
+    meshes: Vec<GpuMesh>,
+    buckets: Vec<FxBucket>,
+}
+
+impl DynamicFxPool {
+    fn new(gpu: &mut GfxDevice, renderer: &GizboxRenderer) -> Result<Self, String> {
+        let mut meshes = Vec::with_capacity(FX_POOL_BUCKETS);
+        for i in 0..FX_POOL_BUCKETS {
+            meshes.push(renderer.create_stream_mesh(
+                gpu,
+                FX_BUCKET_MAX_VERTS,
+                FX_BUCKET_MAX_INDICES,
+                &format!("fx_batch_{i}"),
+            )?);
+        }
+        Ok(Self {
+            meshes,
+            buckets: Vec::with_capacity(FX_POOL_BUCKETS),
+        })
+    }
+
+    fn begin_frame(&mut self) {
+        self.buckets.clear();
+    }
+
+    fn push_mesh(
+        &mut self,
+        src: &MeshData,
+        xform: Mat4,
+        color: [f32; 3],
+        emissive_strength: f32,
+        double_sided: bool,
+    ) -> bool {
+        let qk = (
+            [
+                (color[0].clamp(0.0, 1.0) * 12.0).round() as u8,
+                (color[1].clamp(0.0, 1.0) * 12.0).round() as u8,
+                (color[2].clamp(0.0, 1.0) * 12.0).round() as u8,
+            ],
+            double_sided,
+        );
+        let idx = if let Some(pos) = self.buckets.iter().position(|b| b.key == qk) {
+            pos
+        } else if self.buckets.len() < FX_POOL_BUCKETS {
+            self.buckets.push(FxBucket {
+                key: qk,
+                color,
+                emissive_strength,
+                double_sided,
+                verts: Vec::with_capacity(256),
+                indices: Vec::with_capacity(512),
+            });
+            self.buckets.len() - 1
+        } else {
+            return false;
+        };
+        let b = &mut self.buckets[idx];
+        if b.verts.len() + src.vertices.len() > FX_BUCKET_MAX_VERTS
+            || b.indices.len() + src.indices.len() > FX_BUCKET_MAX_INDICES
+        {
+            return false;
+        }
+        b.emissive_strength = b.emissive_strength.max(emissive_strength);
+        let origin = xform.transform_point(Vec3::ZERO);
+        let base = b.verts.len() as u32;
+        for v in &src.vertices {
+            let p = xform.transform_point(Vec3::new(v.pos[0], v.pos[1], v.pos[2]));
+            let n = (xform.transform_point(Vec3::new(v.normal[0], v.normal[1], v.normal[2])) - origin).normalize();
+            b.verts.push(WorldVertex {
+                pos: p.to_array(),
+                normal: n.to_array(),
+                uv: v.uv,
+                color: v.color,
+            });
+        }
+        for &ix in &src.indices {
+            b.indices.push(base + ix);
+        }
+        true
+    }
+
+    fn flush(&mut self, gpu: &mut GfxDevice, renderer: &GizboxRenderer, out: &mut Vec<DrawItem>) {
+        for (i, b) in self.buckets.iter().enumerate() {
+            if b.indices.is_empty() {
+                continue;
+            }
+            let gm = &mut self.meshes[i];
+            renderer.update_stream_mesh(gpu, gm, &b.verts, &b.indices);
+            let mut d = DrawItem::opaque(*gm, Mat4::IDENTITY, MaterialKind::Solid, 0.0);
+            d.tint = [b.color[0], b.color[1], b.color[2], 1.0];
+            d.emissive = b.color;
+            d.emissive_strength = b.emissive_strength;
+            d.double_sided = b.double_sided;
+            d.cast_shadow = false;
+            out.push(d);
+        }
+    }
+
+    fn destroy(&mut self, gpu: &mut GfxDevice, renderer: &GizboxRenderer) {
+        for gm in self.meshes.drain(..) {
+            renderer.destroy_mesh(gpu, gm);
+        }
+    }
+}
+
+fn is_custom_gltf_path(name: &str) -> bool {
+    let l = name.to_ascii_lowercase();
+    l.ends_with(".glb") || l.ends_with(".gltf")
+}
+
 struct ScriptScene {
     spec: WorldSpec,
     hf: Heightfield,
@@ -180,8 +313,9 @@ impl ScriptScene {
 
 fn load_script_scene(
     pkg: &GbxPackage,
+    pkg_root: &std::path::Path,
     scene_rel: &str,
-    lib: &PrefabLibrary,
+    lib: &mut PrefabLibrary,
     gpu: &mut GfxDevice,
     renderer: &mut GizboxRenderer,
     handheld: bool,
@@ -194,6 +328,9 @@ fn load_script_scene(
     let mut world = ChunkedWorld::new(spec.chunk_size);
     let mut torch_positions = Vec::new();
     for p in &spec.props {
+        if is_custom_gltf_path(&p.prefab) {
+            let _ = lib.ensure_custom_gltf(gpu, renderer, pkg_root, &p.prefab);
+        }
         let ao_r = (p.collider_radius * 1.45).max(0.65);
         hf.stamp_contact_ao(p.x, p.z, ao_r, 0.38);
         if p.prefab == "torch_sconce" || p.prefab == "campfire" || p.prefab == "paper_lantern" {
@@ -606,6 +743,22 @@ fn spawn_fx_burst(puffs: &mut Vec<FxPuff>, kind: &str, x: f32, y: f32, z: f32, c
     }
 }
 
+fn make_prop_snaps(world: &ChunkedWorld) -> Vec<PropSnap> {
+    world
+        .all_props()
+        .filter(|p| p.spec.interact_tag.is_some() || p.max_hp > 0)
+        .map(|p| PropSnap {
+            id: p.id,
+            prefab: p.spec.prefab.clone(),
+            tag: p.spec.interact_tag.clone().unwrap_or_else(|| p.spec.prefab.clone()),
+            label: p.spec.interact_label.clone().unwrap_or_default(),
+            x: p.spec.x,
+            z: p.spec.z,
+            hp: p.hp,
+        })
+        .collect()
+}
+
 fn make_actor_snaps(actors: &[RuntimeActor]) -> Vec<ActorSnap> {
     actors
         .iter()
@@ -714,18 +867,23 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
     );
 
     let mut renderer = GizboxRenderer::new_with_quality(&mut gpu, quality)?;
-    let common_cjk = "双星奇旅余烬地牢霓虹突围星火战棋自助大胃王星火焰红蔚蓝骑士法师特工灵狐骸骨史莱姆安保机兵黑曜石巨像\
+    let common_cjk = "双星奇旅余烬地牢霓虹突围星火战棋自助大胃王小猎人荒岛牧场物语星火焰红蔚蓝骑士法师特工灵狐骸骨史莱姆安保机兵黑曜石巨像\
         寿司主厨旅人铁胃消化夜宵游侠狼吞蛮王骷髅三文鱼金枪鱼章鱼鲜虾玉子烧海胆金箔刺身回转传送带饱腹度红线消化中\
         开张单环双环顺序榻榻米高台暗夜灯笼摇摆渡船进院结账账单评价三星目标连击盘分饱撑爆\
         回合我方敌方高地加成击退坠崖火球狙击待机结束旋转视角移动攻击选人技能\
+        小鸡绵羊小鹿野猪灰狼温顺凶猛喂食驯服牧场鸡蛋羊毛烤肉浆果木材木栅栏帐篷篝火睡觉第天清晨晴午暮色星夜\
+        老周阿花海盗商船码头到达离开算账硬币声誉信誉精准小费不够花危险深林海滩营地护卫\
         关卡波次得分金币经验等级血量魔力弹药武器切枪挥砍旋风斩火球术翻滚冲刺脉冲步枪霰弹激光炮\
         双人同屏双摇杆配合双手柄同步踩机关能量桥充能水晶传送门通关胜利阵亡重开暂停继续退出\
         暴击传说神装炽焰巨剑星辉法杖暴走机甲左摇杆右摇杆方向键确认取消菜单声音静音恢复\
-        0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz★☆¥×+-·:/[]()▶!?.,，。！？%→";
+        0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz★☆♥¥×+-·:/[]()▶!?.,，。！？%→";
     renderer.hud.preseed_text(&mut gpu, common_cjk, &[12.0, 14.0, 16.0, 20.0]);
 
-    let lib = PrefabLibrary::load(&mut gpu, &mut renderer, &assets_dir, quality)?;
+    let mut lib = PrefabLibrary::load(&mut gpu, &mut renderer, &assets_dir, quality)?;
     let cast = CastRegistry::load(&mut gpu, &renderer, handheld)?;
+    let mut fx_pool = DynamicFxPool::new(&mut gpu, &renderer)?;
+    let mut ui_textures: HashMap<String, TextureId> = HashMap::new();
+    let mut custom_ui: Vec<CustomUiDraw> = Vec::with_capacity(32);
     let fox_glb_bytes = pkg
         .read_bytes("assets/models/island_fox.glb")
         .unwrap_or_else(|_| generate_island_fox_glb());
@@ -739,7 +897,15 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
         .initial_scene
         .clone()
         .unwrap_or_else(|| "scenes/main.json".into());
-    let mut scene = load_script_scene(&pkg, &initial_scene, &lib, &mut gpu, &mut renderer, handheld)?;
+    let mut scene = load_script_scene(
+        &pkg,
+        &asset_dir_guard.root,
+        &initial_scene,
+        &mut lib,
+        &mut gpu,
+        &mut renderer,
+        handheld,
+    )?;
     let mut lighting_preset = manifest.lighting.clone().unwrap_or_else(|| {
         match scene.spec.terrain_preset.as_str() {
             "dungeon_crypt" => "dungeon",
@@ -802,9 +968,12 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
     #[allow(clippy::too_many_arguments)]
     let process_cmds = |cmds: Vec<EngineCommand>,
                         scene: &mut ScriptScene,
+                        lib: &mut PrefabLibrary,
                         gpu: &mut GfxDevice,
                         renderer: &mut GizboxRenderer,
                         ui: &mut UiSystem,
+                        custom_ui: &mut Vec<CustomUiDraw>,
+                        ui_textures: &mut HashMap<String, TextureId>,
                         audio: &mut AudioSystem,
                         actors: &mut Vec<RuntimeActor>,
                         projectiles: &mut Vec<Projectile>,
@@ -832,7 +1001,7 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
             match cmd {
                 EngineCommand::LoadScene { path, .. } => {
                     scene.destroy_chunks(gpu, renderer);
-                    *scene = load_script_scene(&pkg, &path, &lib, gpu, renderer, handheld)?;
+                    *scene = load_script_scene(&pkg, &asset_dir_guard.root, &path, lib, gpu, renderer, handheld)?;
                     let hf_clone = scene.hf.clone();
                     script.set_height_fn(move |x, z| hf_clone.height_at(x, z));
                     projectiles.clear();
@@ -841,6 +1010,9 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
                 EngineCommand::PlaceProp {
                     prefab, x, z, yaw, scale, collider_radius, hp, interact_tag, interact_label,
                 } => {
+                    if is_custom_gltf_path(&prefab) {
+                        let _ = lib.ensure_custom_gltf(gpu, renderer, &asset_dir_guard.root, &prefab);
+                    }
                     scene.world.place_prop(
                         PropSpec {
                             prefab, x, z, y_offset: 0.0, yaw, scale, variant: 0,
@@ -848,20 +1020,20 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
                         },
                         &scene.hf,
                     );
-                    scene.flush_dirty_chunks(gpu, renderer, &lib);
+                    scene.flush_dirty_chunks(gpu, renderer, lib);
                 }
                 EngineCommand::RemoveProp { id } => {
                     let _ = scene.world.remove_prop(id);
-                    scene.flush_dirty_chunks(gpu, renderer, &lib);
+                    scene.flush_dirty_chunks(gpu, renderer, lib);
                 }
                 EngineCommand::RemovePropsByTag { tag } => {
                     if scene.world.remove_props_by_tag(&tag) > 0 {
-                        scene.flush_dirty_chunks(gpu, renderer, &lib);
+                        scene.flush_dirty_chunks(gpu, renderer, lib);
                     }
                 }
                 EngineCommand::DamageProp { id, damage } => {
                     let _ = scene.world.damage_prop(id, damage);
-                    scene.flush_dirty_chunks(gpu, renderer, &lib);
+                    scene.flush_dirty_chunks(gpu, renderer, lib);
                 }
                 EngineCommand::SetTimeMode(m) => *time_mode = m % 3,
                 EngineCommand::SetLightingPreset(p) => *lighting_preset = p,
@@ -870,6 +1042,9 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
                 }
                 EngineCommand::PlayCompanionAnim { .. } => {}
                 EngineCommand::SpawnActor(sa) => {
+                    if is_custom_gltf_path(&sa.model) {
+                        let _ = lib.ensure_custom_gltf(gpu, renderer, &asset_dir_guard.root, &sa.model);
+                    }
                     let y = scene.walkable_height_at(sa.x, sa.z);
                     actors.push(RuntimeActor {
                         id: sa.id,
@@ -966,6 +1141,9 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
                     }
                 }
                 EngineCommand::SetActorModel { id, model } => {
+                    if is_custom_gltf_path(&model) {
+                        let _ = lib.ensure_custom_gltf(gpu, renderer, &asset_dir_guard.root, &model);
+                    }
                     if let Some(a) = actors.iter_mut().find(|a| a.id == id) {
                         a.model = model;
                     }
@@ -1163,6 +1341,36 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
                 EngineCommand::PlaySfx { name, volume } => audio.play_sfx(&name, volume),
                 EngineCommand::PlaySfx3d { name, x, z, volume } => audio.play_sfx_3d(&name, x, z, volume),
                 EngineCommand::StartBgm { gain, theme } => audio.start_bgm_theme(&theme, gain),
+                EngineCommand::PlayBgmFile { path, gain } => {
+                    if let Ok(bytes) = pkg.read_bytes(&path) {
+                        let _ = audio.start_bgm_bytes(&path, &bytes, gain);
+                    }
+                }
+                EngineCommand::PlaySfxFile { path, volume } => {
+                    if let Ok(bytes) = pkg.read_bytes(&path) {
+                        let _ = audio.play_sfx_bytes(&path, &bytes, volume);
+                    }
+                }
+                EngineCommand::UiDrawRect { x, y, w, h, color } => {
+                    custom_ui.push(CustomUiDraw::Rect { x, y, w, h, color });
+                }
+                EngineCommand::UiDrawPanel { x, y, w, h, bg, border, border_w } => {
+                    custom_ui.push(CustomUiDraw::Panel { x, y, w, h, bg, border, border_w });
+                }
+                EngineCommand::UiDrawText { x, y, size, text, color, centered } => {
+                    custom_ui.push(CustomUiDraw::Text { x, y, size, text, color, centered });
+                }
+                EngineCommand::UiDrawImage { path, x, y, w, h, alpha } => {
+                    if !ui_textures.contains_key(&path) {
+                        if let Ok(bytes) = pkg.read_bytes(&path) {
+                            let max_dim = if handheld { 640 } else { 1024 };
+                            if let Ok(tid) = GizboxRenderer::load_ui_texture_bytes(gpu, &bytes, max_dim, &path) {
+                                ui_textures.insert(path.clone(), tid);
+                            }
+                        }
+                    }
+                    custom_ui.push(CustomUiDraw::Image { path, x, y, w, h, alpha });
+                }
                 EngineCommand::RequestQuit => *quit_requested = true,
             }
         }
@@ -1176,13 +1384,17 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
         visible_chunks: scene.chunk_draws.len(),
         fps: 30.0,
         coop_shared,
+        screen_w: dw as u32,
+        screen_h: dh as u32,
+        props: make_prop_snaps(&scene.world),
         ..Default::default()
     });
     script.call_init()?;
     let mut pending_damaged = Vec::new();
     let mut pending_died = Vec::new();
     process_cmds(
-        script.drain_commands(), &mut scene, &mut gpu, &mut renderer, &mut ui, &mut audio,
+        script.drain_commands(), &mut scene, &mut lib, &mut gpu, &mut renderer, &mut ui,
+        &mut custom_ui, &mut ui_textures, &mut audio,
         &mut actors, &mut projectiles, &mut puffs, &mut beams, &mut rings, &mut tiles, &mut loot_beams,
         &mut light_overrides, &mut lighting_preset, &mut time_mode, &mut cam_target_desired,
         &mut cam_dist_desired, &mut cam_pitch_desired, &mut cam_yaw_desired, &mut shake_intensity,
@@ -1198,6 +1410,8 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
     #[allow(clippy::too_many_arguments)]
     let build_and_render = |gpu: &mut GfxDevice,
                             renderer: &mut GizboxRenderer,
+                            lib: &PrefabLibrary,
+                            fx_pool: &mut DynamicFxPool,
                             target: Option<gizbox::gfx::RenderTargetId>,
                             vw: u32,
                             vh: u32,
@@ -1215,6 +1429,8 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
                             fox_skel: &SkeletonInstance,
                             fox_verts: &mut Vec<WorldVertex>,
                             ui: &mut UiSystem,
+                            custom_ui: &[CustomUiDraw],
+                            ui_textures: &HashMap<String, TextureId>,
                             active_draws: &mut Vec<DrawItem>,
                             part_list: &mut Vec<Particle>| {
         let aspect = vw as f32 / vh.max(1) as f32;
@@ -1324,9 +1540,33 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
                     d.emissive_strength = flash_em.1;
                     active_draws.push(d);
                 }
-                "hen" => {
-                    let hm = Mat4::trs(a.pos, a.yaw, 0.0, 0.0, Vec3::new(a.scale, a.scale, a.scale));
-                    active_draws.push(DrawItem::opaque(lib.hen_mesh, hm, MaterialKind::Solid, a.pos.y));
+                "hen" | "sheep" | "deer" | "boar" | "wolf" => {
+                    let mesh = match a.model.as_str() {
+                        "sheep" => cast.sheep_mesh,
+                        "deer" => cast.deer_mesh,
+                        "boar" => cast.boar_mesh,
+                        "wolf" => cast.wolf_mesh,
+                        _ => lib.hen_mesh,
+                    };
+                    let hop = a.walk_phase.sin().abs() * 0.08 * a.speed_blend * a.scale;
+                    let sway = a.walk_phase.sin() * 0.06 * a.speed_blend;
+                    active_draws.push(HumanoidRig::ground_decal_draw(
+                        cast.contact_mesh, renderer.soft_shadow_texture(), &scene.hf,
+                        a.pos.x, a.pos.z, -100.0, 0.56 * a.scale, 0.48,
+                    ));
+                    let am = Mat4::translation(a.pos + Vec3::new(0.0, a.y_offset + hop, 0.0))
+                        .mul(Mat4::rotation_y(a.yaw))
+                        .mul(Mat4::rotation_z(sway))
+                        .mul(Mat4::scale(Vec3::new(
+                            a.scale * a.scale_xyz[0],
+                            a.scale * a.scale_xyz[1],
+                            a.scale * a.scale_xyz[2],
+                        )));
+                    let mut d = DrawItem::opaque(mesh, am, MaterialKind::Solid, a.pos.y);
+                    d.tint = [a.color[0], a.color[1], a.color[2], 1.0];
+                    d.emissive = flash_em.0;
+                    d.emissive_strength = flash_em.1;
+                    active_draws.push(d);
                 }
                 "plate" => {
                     let pp = a.pos + Vec3::new(0.0, a.y_offset, 0.0);
@@ -1363,8 +1603,19 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
                     active_draws.push(d);
                 }
                 other => {
-                    let rig = cast.humanoids.get(other).or_else(|| cast.humanoids.get("ranger"));
-                    if let Some(rig) = rig {
+                    if let Some(cm) = lib.custom_models.get(other) {
+                        let hop = a.walk_phase.sin().abs() * 0.07 * a.speed_blend * a.scale;
+                        active_draws.push(HumanoidRig::ground_decal_draw(
+                            cast.contact_mesh, renderer.soft_shadow_texture(), &scene.hf,
+                            a.pos.x, a.pos.z, -100.0, (cm.radius * 1.15).max(0.45) * a.scale, 0.46,
+                        ));
+                        let xm = Mat4::trs(
+                            a.pos + Vec3::new(0.0, a.y_offset + hop, 0.0),
+                            a.yaw, 0.0, 0.0,
+                            Vec3::new(a.scale * a.scale_xyz[0], a.scale * a.scale_xyz[1], a.scale * a.scale_xyz[2]),
+                        );
+                        cm.emit(xm, a.pos.y, a.color, 0.0, active_draws);
+                    } else if let Some(rig) = cast.humanoids.get(other).or_else(|| cast.humanoids.get("ranger")) {
                         let wk = WeaponKind::from_name(&a.weapon);
                         let wmesh = cast.weapon_mesh(wk);
                         let pose = HumanoidPose {
@@ -1393,18 +1644,20 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
             }
         }
 
-        // Render Projectiles
+        // P1 Dynamic FX Batching: pack all projectiles, beams, rings, tactics tiles & loot pillars
+        // into <= 8 streaming GPU draw calls (1 draw per unique emissive color bucket!).
+        fx_pool.begin_frame();
         for pr in projectiles {
             let pm = Mat4::trs(pr.pos, 0.0, 0.0, 0.0, Vec3::new(pr.scale, pr.scale, pr.scale));
-            let mut d = DrawItem::opaque(cast.orb_mesh, pm, MaterialKind::Solid, pr.pos.y);
-            d.tint = [pr.color[0], pr.color[1], pr.color[2], 1.0];
-            d.emissive = pr.color;
-            d.emissive_strength = 2.4;
-            d.cast_shadow = false;
-            active_draws.push(d);
+            if !fx_pool.push_mesh(&cast.orb_cpu, pm, pr.color, 2.4, false) {
+                let mut d = DrawItem::opaque(cast.orb_mesh, pm, MaterialKind::Solid, pr.pos.y);
+                d.tint = [pr.color[0], pr.color[1], pr.color[2], 1.0];
+                d.emissive = pr.color;
+                d.emissive_strength = 2.4;
+                d.cast_shadow = false;
+                active_draws.push(d);
+            }
         }
-
-        // Render 3D Glowing Energy Beams / Co-op Tethers / Laser Shots
         for b in beams {
             let diff = b.p1 - b.p0;
             let len = diff.length();
@@ -1418,50 +1671,54 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
                 .mul(Mat4::rotation_y(yaw))
                 .mul(Mat4::rotation_x(pitch))
                 .mul(Mat4::scale(Vec3::new(b.width, b.width, len)));
-            let mut d = DrawItem::opaque(cast.beam_mesh, bm, MaterialKind::Solid, b.p0.y);
-            d.tint = [b.color[0], b.color[1], b.color[2], 1.0];
-            d.emissive = b.color;
-            d.emissive_strength = 2.4;
-            d.cast_shadow = false;
-            active_draws.push(d);
+            if !fx_pool.push_mesh(&cast.beam_cpu, bm, b.color, 2.4, false) {
+                let mut d = DrawItem::opaque(cast.beam_mesh, bm, MaterialKind::Solid, b.p0.y);
+                d.tint = [b.color[0], b.color[1], b.color[2], 1.0];
+                d.emissive = b.color;
+                d.emissive_strength = 2.4;
+                d.cast_shadow = false;
+                active_draws.push(d);
+            }
         }
-
-        // Render Ground Rings (pressure plates, AoE telegraphs, slash arcs)
         for r in rings {
             let ry = scene.walkable_height_at(r.x, r.z);
             let rm = Mat4::trs(Vec3::new(r.x, ry + 0.02, r.z), 0.0, 0.0, 0.0, Vec3::new(r.radius, 1.0, r.radius));
-            let mut d = DrawItem::opaque(cast.ring_mesh, rm, MaterialKind::Solid, ry);
-            d.tint = [r.color[0], r.color[1], r.color[2], 1.0];
-            d.emissive = r.color;
-            d.emissive_strength = 1.9;
-            d.double_sided = true;
-            d.cast_shadow = false;
-            active_draws.push(d);
+            if !fx_pool.push_mesh(&cast.ring_cpu, rm, r.color, 1.9, true) {
+                let mut d = DrawItem::opaque(cast.ring_mesh, rm, MaterialKind::Solid, ry);
+                d.tint = [r.color[0], r.color[1], r.color[2], 1.0];
+                d.emissive = r.color;
+                d.emissive_strength = 1.9;
+                d.double_sided = true;
+                d.cast_shadow = false;
+                active_draws.push(d);
+            }
         }
-
-        // Render Tactics SRPG Ground Tiles (move range, attack range, cursor highlight)
         for tl in tiles {
             let ty = scene.walkable_height_at(tl.x, tl.z);
-            let tm = Mat4::trs(Vec3::new(tl.x, ty + 0.035, tl.z), 0.0, 0.0, 0.0, Vec3::new(tl.size, 1.0, tl.size));
-            let mut d = DrawItem::opaque(cast.tile_mesh, tm, MaterialKind::Solid, ty);
-            d.tint = [tl.color[0], tl.color[1], tl.color[2], 0.85];
-            d.emissive = tl.color;
-            d.emissive_strength = 1.45;
-            d.cast_shadow = false;
-            active_draws.push(d);
+            let y_lift = if tl.size > 1.88 { 0.048 } else { 0.032 };
+            let tm = Mat4::trs(Vec3::new(tl.x, ty + y_lift, tl.z), 0.0, 0.0, 0.0, Vec3::new(tl.size, 1.0, tl.size));
+            if !fx_pool.push_mesh(&cast.tile_cpu, tm, tl.color, 1.45, false) {
+                let mut d = DrawItem::opaque(cast.tile_mesh, tm, MaterialKind::Solid, ty);
+                d.tint = [tl.color[0], tl.color[1], tl.color[2], 0.85];
+                d.emissive = tl.color;
+                d.emissive_strength = 1.45;
+                d.cast_shadow = false;
+                active_draws.push(d);
+            }
         }
-
-        // Render Diablo/Torchlight Glowing Loot Pillars
         for lb in loot_beams {
             let ry = scene.walkable_height_at(lb.x, lb.z);
             let lm = Mat4::trs(Vec3::new(lb.x, ry, lb.z), sim_time * 1.4, 0.0, 0.0, Vec3::new(1.0, lb.height, 1.0));
-            let mut d = DrawItem::opaque(cast.loot_beam_mesh, lm, MaterialKind::Solid, ry);
-            d.tint = [lb.color[0], lb.color[1], lb.color[2], 0.55];
-            d.emissive = lb.color;
-            d.emissive_strength = 2.3;
-            d.cast_shadow = false;
-            active_draws.push(d);
+            if !fx_pool.push_mesh(&cast.loot_beam_cpu, lm, lb.color, 2.3, false) {
+                let mut d = DrawItem::opaque(cast.loot_beam_mesh, lm, MaterialKind::Solid, ry);
+                d.tint = [lb.color[0], lb.color[1], lb.color[2], 0.55];
+                d.emissive = lb.color;
+                d.emissive_strength = 2.3;
+                d.cast_shadow = false;
+                active_draws.push(d);
+            }
         }
+        fx_pool.flush(gpu, renderer, active_draws);
 
         part_list.clear();
         for p in puffs {
@@ -1476,7 +1733,35 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
         }
 
         renderer.hud.begin();
-        ui.draw(&mut renderer.hud, vp, focus_pos, vw, vh);
+        let draw_custom = |hud: &mut gizbox::render::HudCanvas| {
+            for item in custom_ui {
+                match item {
+                    CustomUiDraw::Rect { x, y, w, h, color } => hud.rect(*x, *y, *w, *h, *color),
+                    CustomUiDraw::Panel { x, y, w, h, bg, border, border_w } => {
+                        hud.bordered_panel(*x, *y, *w, *h, *bg, *border, *border_w);
+                    }
+                    CustomUiDraw::Text { x, y, size, text, color, centered } => {
+                        if *centered {
+                            hud.text_centered(*x, *y, *size, text, *color);
+                        } else {
+                            hud.text(*x, *y, *size, text, *color);
+                        }
+                    }
+                    CustomUiDraw::Image { path, x, y, w, h, alpha } => {
+                        if let Some(&tid) = ui_textures.get(path) {
+                            hud.image(tid, *x, *y, *w, *h, [1.0, 1.0, 1.0, *alpha]);
+                        }
+                    }
+                }
+            }
+        };
+        if ui.is_modal_open() {
+            draw_custom(&mut renderer.hud);
+            ui.draw(&mut renderer.hud, vp, focus_pos, vw, vh);
+        } else {
+            ui.draw(&mut renderer.hud, vp, focus_pos, vw, vh);
+            draw_custom(&mut renderer.hud);
+        }
         renderer.render_frame(gpu, target, vw, vh, sim_time, camera, lighting, active_draws, part_list);
     };
 
@@ -1491,10 +1776,15 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
                     coop_shared: bool,
                     sim_time: &mut f32,
                     scene: &mut ScriptScene,
+                    lib: &mut PrefabLibrary,
                     gpu: &mut GfxDevice,
                     renderer: &mut GizboxRenderer,
                     ui: &mut UiSystem,
+                    custom_ui: &mut Vec<CustomUiDraw>,
+                    ui_textures: &mut HashMap<String, TextureId>,
                     audio: &mut AudioSystem,
+                    screen_w: u32,
+                    screen_h: u32,
                     actors: &mut Vec<RuntimeActor>,
                     projectiles: &mut Vec<Projectile>,
                     puffs: &mut Vec<FxPuff>,
@@ -1521,6 +1811,7 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
         rings.clear();
         tiles.clear();
         loot_beams.clear();
+        custom_ui.clear();
         *light_overrides = [None, None];
         *sim_time += dt;
 
@@ -1668,8 +1959,11 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
             sim_time: *sim_time,
             pad_count,
             coop_shared,
+            screen_w,
+            screen_h,
             players,
             actors: make_actor_snaps(actors),
+            props: make_prop_snaps(&scene.world),
         });
 
         for (tag, tid, x, z) in proj_hits {
@@ -1684,7 +1978,7 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
         let _ = script.call_update(dt);
 
         process_cmds(
-            script.drain_commands(), scene, gpu, renderer, ui, audio, actors, projectiles, puffs,
+            script.drain_commands(), scene, lib, gpu, renderer, ui, custom_ui, ui_textures, audio, actors, projectiles, puffs,
             beams, rings, tiles, loot_beams, light_overrides, lighting_preset, time_mode,
             cam_target_desired, cam_dist_desired, cam_pitch_desired, cam_yaw_desired,
             shake_intensity, shake_timer, hitstop_timer, rng_seq, quit_requested,
@@ -1700,7 +1994,7 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
         let follow_cmds = script.drain_commands();
         if !follow_cmds.is_empty() {
             process_cmds(
-                follow_cmds, scene, gpu, renderer, ui, audio, actors, projectiles, puffs,
+                follow_cmds, scene, lib, gpu, renderer, ui, custom_ui, ui_textures, audio, actors, projectiles, puffs,
                 beams, rings, tiles, loot_beams, light_overrides, lighting_preset, time_mode,
                 cam_target_desired, cam_dist_desired, cam_pitch_desired, cam_yaw_desired,
                 shake_intensity, shake_timer, hitstop_timer, rng_seq, quit_requested,
@@ -1772,8 +2066,9 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
                     }
                 }
                 step_sim(
-                    1.0 / 30.0, cur_in, 1, true, &mut sim_time, &mut scene, &mut gpu, &mut renderer,
-                    &mut ui, &mut audio, &mut actors, &mut projectiles, &mut puffs, &mut beams,
+                    1.0 / 30.0, cur_in, 1, true, &mut sim_time, &mut scene, &mut lib, &mut gpu, &mut renderer,
+                    &mut ui, &mut custom_ui, &mut ui_textures, &mut audio, win_w, win_h,
+                    &mut actors, &mut projectiles, &mut puffs, &mut beams,
                     &mut rings, &mut tiles, &mut loot_beams, &mut light_overrides, &mut lighting_preset,
                     &mut time_mode, &mut cam_target_desired, &mut cam_dist_desired, &mut cam_pitch_desired,
                     &mut cam_yaw_desired, &mut camera, &mut shake_intensity, &mut shake_timer, &mut hitstop_timer,
@@ -1784,9 +2079,9 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
             }
             let lighting = lighting_for_preset(&lighting_preset, time_mode, &scene.torch_positions, &light_overrides, camera.target, sim_time);
             build_and_render(
-                &mut gpu, &mut renderer, Some(shot_rt), win_w, win_h, sim_time, &camera, &lighting,
+                &mut gpu, &mut renderer, &lib, &mut fx_pool, Some(shot_rt), win_w, win_h, sim_time, &camera, &lighting,
                 &scene, &actors, &projectiles, &beams, &rings, &tiles, &loot_beams, &puffs, &fox_skel,
-                &mut fox_verts, &mut ui, &mut active_draws, &mut part_list,
+                &mut fox_verts, &mut ui, &custom_ui, &ui_textures, &mut active_draws, &mut part_list,
             );
             gpu.commit();
             let out_ppm = shot_dir.join(format!("{name}.ppm"));
@@ -1798,6 +2093,10 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
         }
 
         gpu.destroy_render_target(shot_rt);
+        fx_pool.destroy(&mut gpu, &renderer);
+        for (_, tid) in ui_textures.drain() {
+            gpu.destroy_texture(tid);
+        }
         scene.destroy_chunks(&mut gpu, &renderer);
         renderer.destroy_mesh(&mut gpu, fox_gpu_mesh);
         renderer.destroy(&mut gpu);
@@ -1877,14 +2176,28 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
                 }
                 let _ = script.call_ui_event(ev);
             }
+            let ui_cmds = script.drain_commands();
+            if !ui_cmds.is_empty() {
+                process_cmds(
+                    ui_cmds, &mut scene, &mut lib, &mut gpu, &mut renderer, &mut ui,
+                    &mut custom_ui, &mut ui_textures, &mut audio, &mut actors, &mut projectiles,
+                    &mut puffs, &mut beams, &mut rings, &mut tiles, &mut loot_beams,
+                    &mut light_overrides, &mut lighting_preset, &mut time_mode,
+                    &mut cam_target_desired, &mut cam_dist_desired, &mut cam_pitch_desired,
+                    &mut cam_yaw_desired, &mut shake_intensity, &mut shake_timer,
+                    &mut hitstop_timer, &mut rng_seq, &mut quit_requested,
+                    &mut pending_damaged, &mut pending_died,
+                )?;
+            }
         } else {
             ui.update(dt, UiInput::default());
             if hitstop_timer > 0.0 {
                 hitstop_timer = (hitstop_timer - dt).max(0.0);
             } else {
                 step_sim(
-                    dt, players, pad_count, coop_shared, &mut sim_time, &mut scene, &mut gpu,
-                    &mut renderer, &mut ui, &mut audio, &mut actors, &mut projectiles, &mut puffs,
+                    dt, players, pad_count, coop_shared, &mut sim_time, &mut scene, &mut lib, &mut gpu,
+                    &mut renderer, &mut ui, &mut custom_ui, &mut ui_textures, &mut audio, dw as u32, dh as u32,
+                    &mut actors, &mut projectiles, &mut puffs,
                     &mut beams, &mut rings, &mut tiles, &mut loot_beams, &mut light_overrides,
                     &mut lighting_preset, &mut time_mode, &mut cam_target_desired,
                     &mut cam_dist_desired, &mut cam_pitch_desired, &mut cam_yaw_desired, &mut camera,
@@ -1908,9 +2221,9 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
         );
         let cpu_before = Instant::now();
         build_and_render(
-            &mut gpu, &mut renderer, None, cur_w, cur_h, sim_time, &camera, &lighting,
+            &mut gpu, &mut renderer, &lib, &mut fx_pool, None, cur_w, cur_h, sim_time, &camera, &lighting,
             &scene, &actors, &projectiles, &beams, &rings, &tiles, &loot_beams, &puffs, &fox_skel,
-            &mut fox_verts, &mut ui, &mut active_draws, &mut part_list,
+            &mut fox_verts, &mut ui, &custom_ui, &ui_textures, &mut active_draws, &mut part_list,
         );
         gpu.commit();
         cpu_ms_accum += cpu_before.elapsed().as_secs_f64() * 1000.0;
@@ -1947,6 +2260,10 @@ pub fn run_scripted_game(opts: RunOptions, pkg: GbxPackage) -> Result<(), String
         }
     }
 
+    fx_pool.destroy(&mut gpu, &renderer);
+    for (_, tid) in ui_textures.drain() {
+        gpu.destroy_texture(tid);
+    }
     scene.destroy_chunks(&mut gpu, &renderer);
     renderer.destroy_mesh(&mut gpu, fox_gpu_mesh);
     renderer.destroy(&mut gpu);

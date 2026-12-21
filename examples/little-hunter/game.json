@@ -1,10 +1,16 @@
 {
   "id": "io.gizlet.little-hunter",
-  "name": "Little Hunter",
-  "name_zh": "小猎人 · 避风湾",
-  "version": "0.2.0",
+  "name": "Little Hunter: Island Homestead",
+  "name_zh": "小猎人 · 荒岛牧场",
+  "version": "1.0.0",
   "entry_script": "scripts/main.lua",
   "initial_scene": "scenes/cove.json",
-  "window_title": "小猎人 · Gizbox 2.5D",
-  "target_fps": 60
+  "window_title": "小猎人 · 荒岛牧场 (Gizbox v1.0)",
+  "target_fps": 60,
+  "mode": "scripted",
+  "input_mode": "single",
+  "lighting": "tropical",
+  "bgm": "island",
+  "camera_distance": 21.5,
+  "camera_pitch_deg": 52.0
 }

@@ -34,14 +34,18 @@ entry = "game.gbx"
    - Sandboxed Lua 5.4 (`gbx.*` API) + atomic JSON save slots (`GIZLET_SAVE_DIR`).
    - Offline `gizbox pack` cooker (`game-kit-pack` ETC2/texture resizing/normal-map stripping).
 
-## Open Creator Platform (`v0.4`) & Built-in Character Cast
+## Open Creator Platform (`v1.0`) & Built-in Character Cast
 
-See [docs/CREATOR_GUIDE.md](docs/CREATOR_GUIDE.md) for the complete Lua `gbx.*` API reference, built-in **16-entry Gizlet Cast** (`ranger`, `merchant`, `spark_red`, `spark_cyan`, `knight`, `mage`, `gunner`, `fox`, `skeleton`, `slime`, `drone`, `boss_golem`, `chef`, `rogue`, `hen`, `plate`), **9 swappable hand socket weapons**, **multi-gamepad + single-handheld dual-stick co-op input**, **3D tactics grid tiles + smooth board orbit**, **non-uniform body scaling (belly swelling / squash-stretch)**, and high-speed Rust combat/projectile/tether FX primitives.
+See [docs/CREATOR_GUIDE.md](docs/CREATOR_GUIDE.md) for the complete Lua `gbx.*` API reference:
+- **Custom `.glb`/`.gltf` Asset Pipeline**: Drop any `.glb` static prop (`scenes/*.json` / `gbx.world.place_prop`) or custom `.glb` actor (`gbx.actor.spawn({ model = "assets/models/..." })`) directly into a `.gbx` package.
+- **Custom Audio & 2D Canvas / Cover Art**: Stream custom `.ogg` / `.wav` BGM & SFX (`gbx.audio.play_bgm_file` / `play_sfx_file`) and draw custom PNG/JPG images, title screens, and HUD widgets (`gbx.ui.draw_image/panel/rect/text`).
+- **Dynamic FX Batching (`P1`)**: Automatically collapses dozens of tactics tiles, ground rings, beams, loot pillars & projectiles into minimal streaming GPU draw calls per color bucket.
+- **Built-in 20-entry Gizlet Cast**: `ranger`, `merchant`, `spark_red`, `spark_cyan`, `knight`, `mage`, `gunner`, `fox`, `skeleton`, `slime`, `drone`, `boss_golem`, `chef`, `rogue`, `hen`, `sheep`, `deer`, `boar`, `wolf`, `plate`, plus **9 swappable hand socket weapons** and **multi-gamepad + single-handheld dual-stick co-op**.
 
 ### Cross-Genre Showcase Games (`examples/`)
 
 All **6 standalone `.gbx` games** run on the exact same `runtime-gizbox` binary with zero Rust game code:
-- `examples/little-hunter/` — Island survival + manual arithmetic trading RPG (`ranger`, `merchant`, `fox`, `hen`)
+- `examples/little-hunter/` — **Flagship Kids' Survival, Animal-Taming & Arithmetic Sandbox (《小猎人 · 荒岛牧场》)** with custom Title Cover art, custom acoustic WAV BGM, custom `.glb` Animal Barn, 6 wild & tameable animals (Hen/Sheep/Fox/Deer/Boar/Wolf), camp building, tent sleep & 3 rotating manual-arithmetic merchants!
 - `examples/twin-sparks/` — **Co-op Puzzle Adventure** supporting 2 gamepads OR single-handheld Left/Right Dual-Stick Co-op (`spark_red`, `spark_cyan`, `fox`)
 - `examples/ember-dungeon/` — **Torchlight / Diablo-style 3D Dungeon ARPG** with live Knight/Mage swap, glowing loot pillars & Boss fight (`knight`, `mage`, `skeleton`, `slime`, `boss_golem`)
 - `examples/neon-breach/` — **Top-Down 3D Twin-Stick Cover Shooter** with 3 swappable weapons, cover-blocking projectiles & Mech Boss (`gunner`, `drone`, `skeleton`, `boss_golem`)
