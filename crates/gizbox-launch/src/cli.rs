@@ -13,12 +13,6 @@ use std::path::{Path, PathBuf};
 
 pub const RUNTIME_ID: &str = "io.gizlet.runtime-gizbox";
 
-pub const FALLBACK_R36S_GAMECONTROLLERCONFIG: &str =
-    "19000000010000008811000088010000,r36s_Gamepad,\
-a:b1,b:b0,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,lefttrigger:b6,righttrigger:b7,\
-back:b8,start:b9,leftstick:b11,rightstick:b12,dpup:b13,dpdown:b14,dpleft:b15,dpright:b16,\
-guide:b10,leftx:a0,lefty:a1,rightx:a2,righty:a3,platform:Linux,";
-
 pub const USAGE: &str = "\
 usage: gizbox-launch run --dir=<app_dir> --entry=<rel_entry> --save=<save_dir> [--dry-run] [-- <extra_args...>]
        gizbox-launch --help | -h
@@ -379,12 +373,6 @@ pub fn build_sandbox_env(env_cfg: &EnvConfig, dirs: &SandboxDirs) -> Vec<(String
     }
     if env_cfg.gizlet_lang.is_none() {
         out.push(("GIZLET_LANG".into(), OsString::from("zh-CN")));
-    }
-    if env_cfg.sdl_gamecontrollerconfig.is_none() {
-        out.push((
-            "SDL_GAMECONTROLLERCONFIG".into(),
-            OsString::from(FALLBACK_R36S_GAMECONTROLLERCONFIG),
-        ));
     }
     out
 }

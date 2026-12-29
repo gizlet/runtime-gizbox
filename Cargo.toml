@@ -21,9 +21,9 @@ license = "MIT"
 repository = "https://github.com/gizlet/runtime-gizbox"
 
 [workspace.dependencies]
-game-kit-gfx = { git = "https://github.com/gizlet/game-kit", tag = "v0.3.1", default-features = false, features = ["gl", "sdl", "font"] }
-game-kit-host = { git = "https://github.com/gizlet/game-kit", tag = "v0.3.1", default-features = false, features = ["sdl", "gl", "input", "font", "audio"] }
-game-kit-pack = { git = "https://github.com/gizlet/game-kit", tag = "v0.3.1", default-features = false, features = ["gzla"] }
+game-kit-gfx = { git = "https://github.com/gizlet/game-kit", tag = "v0.3.2", default-features = false, features = ["gl", "sdl", "font"] }
+game-kit-host = { git = "https://github.com/gizlet/game-kit", tag = "v0.3.2", default-features = false, features = ["sdl", "gl", "input", "font", "audio"] }
+game-kit-pack = { git = "https://github.com/gizlet/game-kit", tag = "v0.3.2", default-features = false, features = ["gzla"] }
 gltf = { version = "1.4", default-features = false, features = ["import", "utils", "names", "KHR_texture_transform"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 serde = { version = "1.0", features = ["derive"] }
